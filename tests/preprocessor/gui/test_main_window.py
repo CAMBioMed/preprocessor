@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -15,7 +16,9 @@ import preprocessor.gui.model._q_project_model as qpm_mod
 from preprocessor.core.serialization import CropParams, LensCorrectionParams, Photo, Point2D, RulerParams
 from preprocessor.core.type_corners import Corners
 from preprocessor.gui.main_window import MainWindow
+from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
+from preprocessor.gui.utils import patch_getOpenFileName_dialog
 from tests.preprocessor.gui.cls_FakeMsgBox import _FakeMsgBox
 
 
@@ -60,6 +63,40 @@ def autodetection_window(
 
 class TestMainWindow:
     """Tests for the MainWindow class in the preprocessor GUI."""
+
+    def test_should_keep_current_project_when_failed_open_dialog_is_closed(
+        self,
+        qtbot: QtBot,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        close_message_dialog: Callable[[], list[MessageDialog]],
+    ) -> None:
+        """Should keep current project when failed open dialog is closed."""
+        # Arrange
+        project_file = tmp_path / "invalid.pbproj"
+        project_file.write_text("{}", encoding="utf-8")
+        model = QApplicationState()
+        project = QProjectModel()
+        project.mark_clean()
+        model.current_project = project
+        initial_path = model.projects_path
+        window = MainWindow(model)
+        qtbot.addWidget(window)
+        window.show()
+        qtbot.waitExposed(window)
+        patch_getOpenFileName_dialog(str(project_file), monkeypatch)
+
+        # Act
+        dialogs = close_message_dialog()
+        window.ui.menuFile_OpenProject.trigger()
+
+        # Assert
+        assert len(dialogs) == 1
+        assert not dialogs[0].isVisible()
+        assert window.isVisible()
+        assert model.current_project is project
+        assert model.projects_path == initial_path
+        assert not project.dirty
 
     def test_should_add_photos_when_paths_are_selected(
         self, qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, auto_close_progress_dialog: object

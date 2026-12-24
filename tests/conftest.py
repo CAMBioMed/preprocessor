@@ -1,12 +1,36 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QWidget
+from pytestqt.qtbot import QtBot
 
 import preprocessor.gui.main_window as main_window_mod
 from preprocessor.gui.jobs.qjobs import QJob
+from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.progress_dialog import ProgressDialog as OrigProgressDialog
+
+
+@pytest.fixture
+def close_message_dialog(qtbot: QtBot) -> Callable[[], list[MessageDialog]]:
+    """Schedule a Close click immediately before an action opens a modal message dialog."""
+
+    def schedule_close() -> list[MessageDialog]:
+        dialogs: list[MessageDialog] = []
+
+        def close_dialog() -> None:
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, MessageDialog)
+            dialogs.append(dialog)
+            qtbot.mouseClick(
+                dialog.ui.btnButtons.button(QDialogButtonBox.StandardButton.Close), Qt.MouseButton.LeftButton
+            )
+
+        QTimer.singleShot(0, close_dialog)
+        return dialogs
+
+    return schedule_close
 
 
 @pytest.fixture

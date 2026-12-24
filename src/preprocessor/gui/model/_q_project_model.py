@@ -2,6 +2,7 @@ import contextlib
 import logging
 import os
 from pathlib import Path
+from traceback import format_exception
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 from preprocessor.core.serialization.folder import Folder
 from preprocessor.core.serialization.project import Project
+from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model._q_list_model import QListModel
 from preprocessor.gui.model._q_model import QModel
 from preprocessor.gui.model._q_photo_model import QPhotoModel
@@ -292,11 +294,12 @@ class QProjectModel(QModel[Project]):
         initial_dir: Path | None,
     ) -> "QProjectModel | None":
         """
-        Show a file dialog to open a project file, and return the loaded QProjectModel if successful,
-        or None if canceled or failed.
+        Load a project file, returning None if canceled or failed.
 
         If `old_project` is not None and there are unsaved changes, the user will be prompted to save
         before opening a new project; if they choose to cancel, this function will return None.
+        File access, import, and validation failures are logged. When a QApplication exists,
+        a modal error dialog shows diagnostic details until the user closes it.
 
         :param parent: The parent widget for the dialog.
         :param old_project: The existing project model that may have unsaved changes; can be None if no project is open.
@@ -319,23 +322,16 @@ class QProjectModel(QModel[Project]):
             )
             project_model.mark_clean()
             return project_model
-        except FileNotFoundError as exc:
-            logger.exception("Project file not found: %s", new_project_file, exc_info=exc)
-            if QApplication.instance() is not None:
-                QMessageBox.critical(
-                    parent,
-                    "Open Project Failed",
-                    f"Project file not found:\n{new_project_file}\n\n{exc}",
-                )
-            return None
-        except ValueError as exc:
+        except (OSError, ValueError, ImportError) as exc:
             logger.exception("Failed to open project file %s: %s", new_project_file, exc, exc_info=exc)
             if QApplication.instance() is not None:
-                QMessageBox.critical(
-                    parent,
-                    "Open Project Failed",
-                    f"Project file appears invalid:\n{new_project_file}\n\n{exc}",
+                dialog = MessageDialog(
+                    f"Could not open project:\n{new_project_file}",
+                    details="".join(format_exception(exc)),
+                    parent=parent,
                 )
+                dialog.setWindowTitle("Open Project Failed")
+                dialog.exec()
             return None
 
     @staticmethod

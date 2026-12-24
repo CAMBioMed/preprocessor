@@ -1,15 +1,17 @@
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 from _pytest.logging import LogCaptureFixture
 from _pytest.monkeypatch import MonkeyPatch
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from preprocessor.core.serialization.photo import Photo
 from preprocessor.core.serialization.project import Project
+from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model import QListModel, QPhotoModel, QProjectModel
 
 
@@ -19,30 +21,61 @@ def ensure_qapp(qapp: QApplication) -> QApplication:
     return qapp
 
 
-@pytest.mark.parametrize("contents", [None, "{}", '{"photos_path": "photos", "export_path": "export"}'])
-def test_should_report_open_failure_when_project_is_missing_or_obsolete(
+@pytest.mark.parametrize(
+    ("contents", "load_error", "expected_details"),
+    [
+        (None, None, ("FileNotFoundError",)),
+        ("{}", None, ("id", "name", "Field required")),
+        ('{"photos_path": "photos", "export_path": "export"}', None, ("Extra inputs are not permitted",)),
+        ("{", None, ("Invalid JSON",)),
+        (b"\xff", None, ("UnicodeDecodeError",)),
+        (None, PermissionError("Permission denied"), ("PermissionError: Permission denied",)),
+        (None, ImportError("Project importer unavailable"), ("ImportError: Project importer unavailable",)),
+    ],
+)
+def test_should_show_diagnostics_until_closed_when_project_cannot_be_opened(
     tmp_path: Path,
     monkeypatch: MonkeyPatch,
     caplog: LogCaptureFixture,
-    contents: str | None,
+    close_message_dialog: Callable[[], list[MessageDialog]],
+    contents: str | bytes | None,
+    load_error: OSError | ImportError | None,
+    expected_details: tuple[str, ...],
 ) -> None:
-    """Should report open failure when a project is missing or obsolete."""
+    """Should show diagnostics until closed when project cannot be opened."""
     # Arrange
     project_file = tmp_path / "invalid.pbproj"
-    if contents is not None:
+    if isinstance(contents, bytes):
+        project_file.write_bytes(contents)
+    elif contents is not None:
         project_file.write_text(contents, encoding="utf-8")
-    errors: list[str] = []
-    monkeypatch.setattr(QMessageBox, "critical", lambda parent, title, text: errors.append(text))
+    if load_error is not None:
 
-    # Act
+        def fail_load(cls: type[Project], project_file: str | Path) -> Project:
+            assert load_error is not None
+            raise load_error
+
+        monkeypatch.setattr(Project, "load_from_file", classmethod(fail_load))
+    old_project = QProjectModel()
+    old_project.mark_clean()
+
+    # Act: the timer clicks the real Close button during the modal event loop.
+    dialogs = close_message_dialog()
     with caplog.at_level(logging.ERROR):
-        project = QProjectModel.open_project_from_path(None, None, project_file, None)
+        project = QProjectModel.open_project_from_path(None, old_project, project_file, None)
 
     # Assert
     assert project is None
-    assert len(errors) == 1
-    assert str(project_file) in errors[0]
+    assert len(dialogs) == 1
+    dialog = dialogs[0]
+    assert not dialog.isVisible()
+    assert dialog.windowTitle() == "Open Project Failed"
+    assert str(project_file) in dialog.ui.lblMessage.text()
+    details = dialog.ui.txtDetails.toPlainText()
+    assert all(text in details for text in expected_details)
     assert caplog.records[-1].exc_info is not None
+    assert old_project.project_file is None
+    assert not old_project.dirty
 
 
 def test_should_create_uuid_backed_project_when_data_is_omitted() -> None:
