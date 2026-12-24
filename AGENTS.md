@@ -1,8 +1,6 @@
 # Agent Guidance
 
-# Agent Guidance
-
-- Follow task-specific and repository-specific instructions before this file.
+- Follow task-specific and repository-specific instructions where they refine these defaults. Safety constraints remain applicable.
 - Before editing, inspect the relevant implementation, tests, configuration, and similar code.
 
 ## Implementation rules
@@ -10,8 +8,8 @@
 - Reuse established patterns and repository tooling; do not introduce a second convention.
 - Keep changes narrowly scoped to the task.
 - Favor straightforward existing abstractions over speculative generalization.
+- Fix underlying causes rather than masking symptoms.
 - Preserve public behavior unless the task intentionally changes it.
-- During intentional cutovers, remove obsolete code instead of adding compatibility shims.
 - Preserve or improve existing type safety; use type annotations for new or changed code.
 - Document public caller-facing entities such as modules, fields, methods, functions, parameters, classes, data types, 
   interfaces, errors, special values, and non-obvious invariants or error behavior.
@@ -23,15 +21,15 @@
 - Add dependencies only when clearly required.
 - Do not invent product requirements or compatibility guarantees not supported by the task or repository.
 - Investigate discrepancies between documentation and implementation.
-- Update README/configuration examples and CHANGELOG.md when a user-visible command, configuration option, or behavior changes.
 
 ## Testing and completion
 
-- Every changed executable behavior needs a focused automated test.
+- Cover changed executable behavior with focused automated tests wherever practical.
 - Test observable behavior, boundaries, and error cases rather than implementation details.
 - Keep tests focused and follow existing test patterns.
 - Every bug fix needs a regression test that fails before the fix.
 - Follow Arrange / Act / Assert structure and comment these phases in each unit test; label non-obvious or multi-step phases.
+- Tests should have names of the form `should X, when Y`. 
 - While iterating, run the narrowest relevant checks first.
 - Treat formatter, linter, type-checker, test warnings, and failures as work to resolve rather than suppress.
 - Before completion, run the relevant formatter, linter, type checker, tests, and build/code-generation checks.
@@ -41,11 +39,12 @@
 ## Repository safety
 
 - Do not overwrite unrelated working-tree changes.
-- Do not commit, do not perform destructive Git operations.
+- Do not push commits, do not perform destructive Git operations.
 - Keep secrets and machine-specific state out of the repository.
-- Do not read, expose, log, copy, commit, or modify secrets. Avoid opening or modifying credential files, ask the user instead.
+- Do not intentionally access, expose, log, copy, commit, or modify secrets or credential files. Ask the user to do this instead.
+- If secrets are encountered unexpectedly, do not propagate their contents. Notify the user when relevant.
 - Do not edit generated files when an authoritative source or generator exists.
-- Do not run deployment or destructive tasks.
+- Never run deployment or destructive tasks.
 
 ## Repository orientation
 
