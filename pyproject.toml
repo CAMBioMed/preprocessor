@@ -15,22 +15,22 @@ maintainers = [
 requires-python = ">=3.12"
 
 dependencies = [
-  "click>=8.3.1",
+  "click>=8.5.1",
   "exifread>=3.5.1",
-  "numpy<2.3.0",  # For NumPy version that works with OpenCV
-  "opencv-contrib-python-headless==4.12.0.88",  # For OpenCV version that works on MacOS
-  "pillow>=12.1.1",
-  "pydantic>=2.12.5",
-  "PySide6-Essentials>=6.10.2",
+  "numpy>=2.2.6,<2.3.0",  # OpenCV 4.12 requires NumPy <2.3.
+  "opencv-contrib-python-headless==4.12.0.88",  # Last release with Intel macOS 13 wheels.
+  "pillow>=13.0.0",
+  "pydantic>=2.14.4",
+  "PySide6-Essentials>=6.11.3,<6.12",  # Qt 6.12 requires macOS 14.
   "qimage2ndarray>=1.10.0",
-  "scikit-learn>=1.8.0",
+  "scikit-learn>=1.10.0",
 ]
 
 [project.optional-dependencies]
 torch = [
   # Not MacOS Intel compatible:
-  "torch>=2.14; sys_platform == 'linux'",
-  "torchvision>=0.29; sys_platform == 'linux'",
+  "torch>=2.16.0; sys_platform == 'linux'",
+  "torchvision>=0.29.2; sys_platform == 'linux'",
 ]
 
 
@@ -39,20 +39,20 @@ torch = [
 # Please update both lists when adding/removing dependencies, until UV is supported by Briefcase.
 # Test dependencies
 test = [
-  "pytest>=9.0.2",
-  "pytest-cov>=7.0.0",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
   "pytest-qt>=4.5.0",
 ]
 dev = [
   # Build dependencies
-  "hatch>=1.16.5",
-  "hatchling>=1.29.0",
+  "hatch>=1.18.2",
+  "hatchling>=1.33.0",
   # Development dependencies
-  "briefcase>=0.4.6",
-  "mypy>=1.19.1",
-  "ruff>=0.15.20",
-  "tox-uv>=1.37.0",
-  "tox>=4.65.4",
+  "briefcase>=0.4.8",
+  "mypy>=2.5.0",
+  "ruff>=0.17.8",
+  "tox-uv>=1.40.1",
+  "tox>=4.71.1",
   "ty>=1.5.0",
 ]
 
@@ -96,7 +96,7 @@ Changelog = "https://github.com/CAMBioMed/preprocessor/blob/main/CHANGELOG.md"
 ################
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
@@ -290,8 +290,8 @@ requires = [
 # See also: https://github.com/beeware/briefcase/issues/1235
 test_requires = [
   # Test dependencies
-  "pytest>=9.0.2",
-  "pytest-cov>=7.0.0",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
   "pytest-qt>=4.5.0",
 ]
 
