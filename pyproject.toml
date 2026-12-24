@@ -253,6 +253,7 @@ files = [
     "src/preprocessor/gui/designer/hsv_threshold.ui",
     "src/preprocessor/gui/designer/launch_dialog.ui",
     "src/preprocessor/gui/designer/main_window.ui",
+    "src/preprocessor/gui/designer/message_dialog.ui",
     "src/preprocessor/gui/designer/metadata_dialog.ui",
     "src/preprocessor/gui/designer/progress_dialog.ui",
     "src/preprocessor/gui/designer/project_settings_dialog.ui",
