@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from preprocessor.core.serialization import CropParams, LensCorrectionParams, PhotoParam, RulerParams
 from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.core.serialization.project import Project
 from preprocessor.core.serialization.project_file import (
@@ -227,6 +228,33 @@ def test_should_round_trip_project_json_when_project_methods_are_used(tmp_path: 
         {key: value for key, value in label.items() if value is not None} for label in label_documents()
     ]
     assert loaded == project
+
+
+@pytest.mark.parametrize(
+    "param",
+    [
+        CropParams(),
+        CropParams(enabled=True),
+        LensCorrectionParams(),
+        LensCorrectionParams(enabled=True),
+        RulerParams(),
+        RulerParams(enabled=True),
+    ],
+)
+def test_should_preserve_parameter_type_and_defaults_when_project_is_saved(tmp_path: Path, param: PhotoParam) -> None:
+    """Should preserve parameter type and defaults when a project is saved."""
+    # Arrange
+    project = loads_project(json.dumps(nested_project_document()), project_dir=tmp_path).project
+    project.photos[0].params = [param]
+    project_path = tmp_path / "parameters.pbproj"
+
+    # Act
+    project.save_to_file(project_path)
+    loaded = Project.load_from_file(project_path)
+
+    # Assert
+    assert loaded.photos[0].params == [param]
+    assert type(loaded.photos[0].params[0]) is type(param)
 
 
 def test_should_create_parent_and_round_trip_project_when_project_is_saved(tmp_path: Path) -> None:
