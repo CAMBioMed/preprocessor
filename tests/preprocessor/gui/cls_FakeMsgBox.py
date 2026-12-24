@@ -49,6 +49,6 @@ class _FakeMsgBox:
         return None
 
     @staticmethod
-    def critical(parent: object, title: object, msg: object) -> None:
+    def critical(_parent: object, _title: object, _msg: object) -> None:
         # emulate QMessageBox.critical (no-op for tests)
         return None
