@@ -13,7 +13,8 @@ from preprocessor.gui.utils import (
 def test_should_add_images_and_save_project_when_new_project_is_created(
     qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, auto_close_progress_dialog: object
 ) -> None:
-    """Integration test: New Project -> add images -> save -> quit.
+    """
+    Integration test: New Project -> add images -> save -> quit.
 
     This test simulates the user clicking New Project in the launch dialog (we monkeypatch
     the file dialogs to avoid UI popups), then opens the main window, adds two images from

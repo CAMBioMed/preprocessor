@@ -123,7 +123,8 @@ class QModelTestBase[QModelT: QModel](ABC):
         fn_set_same: Callable[[QModelT, str], None],
         fn_set_new: Callable[[QModelT, str], None],
     ) -> QModelT:
-        """Helper to assert getter, setter, and per-field signal emission for QModel properties.
+        """
+        Helper to assert getter, setter, and per-field signal emission for QModel properties.
 
         :param qtbot: pytest-qt's QtBot fixture for signal assertions
         :param model: the QModel instance to test
@@ -171,7 +172,8 @@ class QModelTestBase[QModelT: QModel](ABC):
         new_value: object,
         qtbot: QtBot,
     ) -> QModelT:
-        """Helper to assert getter, setter, and per-field signal emission for QModel properties.
+        """
+        Helper to assert getter, setter, and per-field signal emission for QModel properties.
 
         :param qtbot: pytest-qt's QtBot fixture for signal assertions
         :param model: the QModel instance to test

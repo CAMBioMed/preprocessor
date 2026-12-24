@@ -9,7 +9,8 @@ from preprocessor.gui.progress_dialog import ProgressDialog
 
 
 class AsyncTestJob(QJob):
-    """A test job that emits signals asynchronously using QTimer so tests can interact.
+    """
+    A test job that emits signals asynchronously using QTimer so tests can interact.
 
     The job schedules a few progress/status updates and then finishes. Calling
     `request_abort()` will mark the job aborted and cause it to emit an aborted end.

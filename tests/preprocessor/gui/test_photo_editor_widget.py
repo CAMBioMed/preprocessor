@@ -43,7 +43,8 @@ def widget(qtbot: QtBot) -> PhotoEditorWidget:
 
 @pytest.fixture
 def widget_with_photo(qtbot: QtBot) -> tuple[PhotoEditorWidget, QPhotoModel]:
-    """Widget loaded with a minimal photo (null pixmap, no real image).
+    """
+    Widget loaded with a minimal photo (null pixmap, no real image).
 
     Because the image file does not exist the pixmap is null and
     _original_img is None, so no async undistort job is started.

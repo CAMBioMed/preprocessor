@@ -45,7 +45,8 @@ class Test_ProjectData(PydanticModelTestBase):
         )
 
     def test_should_serialize_project_when_to_json_is_called(self, tmp_path: Path) -> None:
-        """to_json() should return a JSON string representation of the model.
+        """
+        to_json() should return a JSON string representation of the model.
 
         It should make absolute paths relative to the project directory.
         """

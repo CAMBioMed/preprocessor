@@ -11,7 +11,8 @@ from preprocessor.gui.progress_dialog import ProgressDialog as OrigProgressDialo
 
 @pytest.fixture
 def auto_close_progress_dialog(monkeypatch: MonkeyPatch) -> None:
-    """Monkeypatch MainWindow's ProgressDialog to a test variant that auto-closes.
+    """
+    Monkeypatch MainWindow's ProgressDialog to a test variant that auto-closes.
 
     This fixture forces jobs to run on the Qt event loop (run_in_thread=False)
     and sets auto_close_on_finish=True so modal dialogs don't block tests.
