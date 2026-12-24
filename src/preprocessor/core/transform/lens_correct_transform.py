@@ -3,6 +3,7 @@ import numpy as np
 
 from preprocessor.core.message_reporter import NOOP_MESSAGE_REPORTER, MessageReporter
 from preprocessor.core.progress_reporter import NOOP_PROGRESS_REPORTER, ProgressReporter
+from preprocessor.core.serialization import get_lens_correction_params
 from preprocessor.core.transform.image_transform import ImageTransformWorkItem
 from preprocessor.core.types import ImageRGB
 
@@ -18,12 +19,13 @@ class LensCorrectTransform:
         messages: MessageReporter = NOOP_MESSAGE_REPORTER,
         progress: ProgressReporter = NOOP_PROGRESS_REPORTER,
     ) -> ImageTransformWorkItem:
-        if not item.params.lens_correction or not item.params.lens_correction.enabled:
+        lens_correction = get_lens_correction_params(item.params)
+        if lens_correction is None or not lens_correction.enabled:
             messages.info(
                 "no_lens_correction_requested",
                 "Lens correction skipped: no lens correction requested",
                 step=self.name,
-                image_id=item.image_id,
+                image_id=item.id,
             )
             return item
 
@@ -33,13 +35,13 @@ class LensCorrectTransform:
             h, w = src.shape[:2]
 
             # Try to obtain camera/distortion parameters
-            raw_cam = item.params.lens_correction.camera_matrix or (
+            raw_cam = lens_correction.camera_matrix or (
                 (float(w), 0, float(w) / 2),
                 (0, float(w), float(h) / 2),
                 (0, 0, 1),
             )
             cam = np.array(raw_cam, dtype=np.float32)
-            raw_coeff = item.params.lens_correction.coefficients or [0.0, 0.0, 0.0, 0.0, 0.0]
+            raw_coeff = lens_correction.coefficients or [0.0, 0.0, 0.0, 0.0, 0.0]
             coeff = np.array(list(raw_coeff), dtype=np.float32)
 
             # Compute optimal new camera matrix
@@ -84,7 +86,7 @@ class LensCorrectTransform:
             progress(1.0)
 
             return ImageTransformWorkItem(
-                image_id=item.image_id,
+                id=item.id,
                 image_path=item.image_path,
                 image=ImageRGB.from_rgb_array(dst),
                 params=item.params,
@@ -94,6 +96,6 @@ class LensCorrectTransform:
                 "lens_correction_failed",
                 f"Lens correction failed: {e!s}",
                 step=self.name,
-                image_id=item.image_id,
+                image_id=item.id,
             )
             return item

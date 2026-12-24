@@ -3,8 +3,8 @@ from pathlib import Path
 from typing import Protocol
 
 from preprocessor.core.message_reporter import NOOP_MESSAGE_REPORTER, MessageReporter
-from preprocessor.core.model import PhotoData
 from preprocessor.core.progress_reporter import NOOP_PROGRESS_REPORTER, ProgressReporter
+from preprocessor.core.serialization import Photo
 from preprocessor.core.types import ImageRGB
 
 
@@ -12,13 +12,13 @@ from preprocessor.core.types import ImageRGB
 class ImageTransformWorkItem:
     """An image transformation work item."""
 
-    image_id: str
-    """Stable image ID."""
+    id: str
+    """Stable photo ID."""
     image_path: Path
     """The original path to the image file."""
     image: ImageRGB
     """The image data as a numpy array."""
-    params: PhotoData
+    params: Photo
     """The parameters used for processing this image, e.g. quadrat corners."""
 
 

@@ -15,7 +15,7 @@ from preprocessor.core.message_reporter import (
     CollectingMessageReporter,
     MessageReporter,
 )
-from preprocessor.core.model import PhotoData
+from preprocessor.core.serialization import Photo
 from preprocessor.core.transform.image_transform import (
     ImageTransform,
     ImageTransformWorkItem,
@@ -39,7 +39,7 @@ class _IdentityTransform(ImageTransform):
         # Return a new work item (copy-like) to simulate a real transform that may
         # produce a new ImageTransformWorkItem instance.
         return ImageTransformWorkItem(
-            image_id=item.image_id,
+            id=item.id,
             image_path=item.image_path,
             image=item.image,
             params=item.params,
@@ -66,10 +66,7 @@ def test_should_return_none_and_report_error_when_image_load_fails(monkeypatch: 
     # Arrange
     image_path = Path("/nonexistent/path.jpg")
     image_id = "path"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-    )
+    params = Photo(id=image_id, image_path=image_path, width=1, height=1, metadata={})
     messages = CollectingMessageReporter()
 
     # Make ImageRGB.from_file raise
@@ -100,10 +97,7 @@ def test_should_apply_transforms_and_save_output_when_transforms_succeed(
     image = ImageRGB.from_rgb_array(arr)
     image_path = Path("/tmp/img.jpg")  # noqa: S108
     image_id = "img"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-    )
+    params = Photo(id=image_id, image_path=image_path, width=1, height=1, metadata={})
     messages = CollectingMessageReporter()
 
     # Monkeypatch loading to return our in-memory image
@@ -141,10 +135,7 @@ def test_should_report_transform_failed_and_return_none_when_transform_raises(mo
     image = ImageRGB.from_rgb_array(arr)
     image_path = Path("/tmp/img2.jpg")  # noqa: S108
     image_id = "img2"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-    )
+    params = Photo(id=image_id, image_path=image_path, width=1, height=1, metadata={})
     messages = CollectingMessageReporter()
 
     monkeypatch.setattr(ImageRGB, "from_file", staticmethod(lambda p: image))
@@ -168,10 +159,7 @@ def test_should_report_image_save_failed_and_return_none_when_save_raises(
     image = ImageRGB.from_rgb_array(arr)
     image_path = Path("/tmp/img3.jpg")  # noqa: S108
     image_id = "img3"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-    )
+    params = Photo(id=image_id, image_path=image_path, width=1, height=1, metadata={})
     messages = CollectingMessageReporter()
 
     monkeypatch.setattr(ImageRGB, "from_file", staticmethod(lambda p: image))

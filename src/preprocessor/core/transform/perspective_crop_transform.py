@@ -3,6 +3,7 @@ import numpy as np
 
 from preprocessor.core.message_reporter import NOOP_MESSAGE_REPORTER, MessageReporter
 from preprocessor.core.progress_reporter import NOOP_PROGRESS_REPORTER, ProgressReporter
+from preprocessor.core.serialization import get_crop_param
 from preprocessor.core.transform.image_transform import ImageTransformWorkItem
 from preprocessor.core.types import ImageRGB
 
@@ -18,13 +19,13 @@ class PerspectiveCropTransform:
         messages: MessageReporter = NOOP_MESSAGE_REPORTER,
         progress: ProgressReporter = NOOP_PROGRESS_REPORTER,
     ) -> ImageTransformWorkItem:
-        crop = item.params.crop
+        crop = get_crop_param(item.params)
         if not crop or not crop.enabled:
             messages.info(
                 "no_crop_requested",
                 "Perspective crop skipped: no crop requested",
                 step=self.name,
-                image_id=item.image_id,
+                image_id=item.id,
             )
             return item
 
@@ -33,7 +34,7 @@ class PerspectiveCropTransform:
                 "no_quadrat_corners",
                 "Perspective crop skipped: no quadrat corners set",
                 step=self.name,
-                image_id=item.image_id,
+                image_id=item.id,
             )
             return item
 
@@ -44,7 +45,7 @@ class PerspectiveCropTransform:
                 "invalid_quadrat_corners",
                 "Perspective crop skipped: quadrat corners are invalid",
                 step=self.name,
-                image_id=item.image_id,
+                image_id=item.id,
                 details={"quadrat": crop.quadrat},
             )
             return item
@@ -82,7 +83,7 @@ class PerspectiveCropTransform:
             progress(1.0)
 
             return ImageTransformWorkItem(
-                image_id=item.image_id,
+                id=item.id,
                 image_path=item.image_path,
                 image=ImageRGB.from_rgb_array(dst),
                 params=item.params,
@@ -92,6 +93,6 @@ class PerspectiveCropTransform:
                 "perspective_crop_failed",
                 f"Perspective crop failed: {e!s}",
                 step=self.name,
-                image_id=item.image_id,
+                image_id=item.id,
             )
             return item
