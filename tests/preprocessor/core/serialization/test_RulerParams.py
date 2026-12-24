@@ -80,4 +80,4 @@ class TestRulerParams:
 
         # Act / Assert
         with pytest.raises(ValidationError, match="frozen"):
-            ruler_params.enabled = True
+            ruler_params.enabled = True  # ty: ignore[invalid-assignment]  # Exercise frozen-model validation.

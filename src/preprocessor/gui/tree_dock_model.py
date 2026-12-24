@@ -64,7 +64,7 @@ class TreeDockModel(QAbstractItemModel):
 
     # There are two parent() methods to override, we override the one in QAbstractItemModel.
     # This is correct, but because this confuses all the type checking tools, we ignore these errors.
-    def parent(  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def parent(  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self, index: QModelIndex | QPersistentModelIndex
     ) -> QModelIndex:
         """Return the parent index for *index*."""

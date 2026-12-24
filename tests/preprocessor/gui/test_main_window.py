@@ -708,7 +708,7 @@ def test_should_preserve_quadrat_when_autodetection_raises(
     assert record.levelno == logging.ERROR
     assert "autodetection failed" in record.getMessage()
     assert str(photo.original_filename) in record.getMessage()
-    assert record.exc_info is not None
+    assert record.exc_info
     assert str(record.exc_info[1]) == "detector failure"
 
 
@@ -738,7 +738,7 @@ def test_should_preserve_quadrat_when_autodetection_image_loading_fails(
     assert record.levelno == logging.ERROR
     assert "autodetection failed" in record.getMessage()
     assert str(photo.original_filename) in record.getMessage()
-    assert record.exc_info is not None
+    assert record.exc_info
     assert str(record.exc_info[1]) == "image loading failure"
 
 

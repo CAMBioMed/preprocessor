@@ -96,4 +96,4 @@ class TestLensCorrectionParams:
 
         # Act / Assert
         with pytest.raises(ValidationError, match="frozen"):
-            params.enabled = True
+            params.enabled = True  # ty: ignore[invalid-assignment]  # Exercise frozen-model validation.
