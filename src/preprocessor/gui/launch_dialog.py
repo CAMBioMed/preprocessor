@@ -51,7 +51,4 @@ class LaunchDialog(QDialog):
 
     def _handle_open_selected_project_action(self) -> None:
         # TODO: Implement
-        # project = QProjectModel(ProjectData(project_file = Path(path)))
-        # self.project_model = project
-        # self.accept()
         self.reject()

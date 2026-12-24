@@ -3,7 +3,6 @@ from typing import cast
 
 from PySide6.QtCore import QByteArray, QObject, QSettings, Signal
 
-from preprocessor.core.model import ProjectData
 from preprocessor.gui.model._q_photo_model import QPhotoModel
 from preprocessor.gui.model._q_project_model import QProjectModel
 
@@ -23,9 +22,8 @@ class QApplicationState(QObject):
         super().__init__()
         self.settings = QSettings()
 
-    _current_project: QProjectModel = QProjectModel(
-        ProjectData(project_file=Path("empty"))
-    )  # placeholder empty project model
+    _current_project: QProjectModel = QProjectModel(project_file=Path("empty"))
+    # placeholder empty project model
     on_current_project_changed: Signal = Signal(object)  # https://stackoverflow.com/a/57810835/146622
 
     @property

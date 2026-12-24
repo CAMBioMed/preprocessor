@@ -4,7 +4,7 @@ from _pytest.monkeypatch import MonkeyPatch
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
-from preprocessor.gui.model import QApplicationState
+from preprocessor.gui.model import QApplicationState, QProjectModel
 from preprocessor.gui.utils import patch_getOpenFileName_dialog
 
 
@@ -38,7 +38,7 @@ class TestLaunchDialog:
 
         # Create a temporary project file
         project_file = tmp_path / "test_project.pbproj"
-        project_file.write_text("""{  }""")
+        QProjectModel()._data.save_to_file(project_file)
 
         # Create an empty application model
         model = QApplicationState()

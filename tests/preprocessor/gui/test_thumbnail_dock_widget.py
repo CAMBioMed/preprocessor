@@ -8,7 +8,7 @@ from PySide6.QtCore import QSize
 from PySide6.QtGui import QPixmap
 from pytestqt.qtbot import QtBot
 
-from preprocessor.core.model import PhotoData
+from preprocessor.core.serialization import Photo
 from preprocessor.gui.model import QPhotoModel
 from preprocessor.gui.thumbnail_dock_widget import ThumbnailDockWidget
 
@@ -27,7 +27,7 @@ def test_should_refresh_retained_icon_and_cache_when_source_becomes_newer(qtbot:
     source = tmp_path / "photo.png"
     project_file = tmp_path / "project.pbproj"
     Image.new("RGB", (40, 20), "red").save(source)
-    photo = QPhotoModel(PhotoData(image_id="photo", original_filename=source))
+    photo = QPhotoModel(Photo(id="photo", image_path=source, width=40, height=20, metadata={}))
     dock = ThumbnailDockWidget()
     qtbot.addWidget(dock)
     dock.update_thumbnails([photo], project_file)

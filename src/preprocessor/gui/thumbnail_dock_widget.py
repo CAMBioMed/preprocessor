@@ -173,5 +173,5 @@ class ThumbnailDockWidget(QDockWidget):
             for index in range(thumbnail_list.count())
         }
         for photo in photo_list:
-            thumbnail = thumbnail_cache.get_thumbnail(photo.original_filename, QSize(120, 120))
+            thumbnail = thumbnail_cache.get_thumbnail(photo.image_path, QSize(120, 120))
             items_by_photo[photo].setIcon(QIcon() if thumbnail is None else QIcon(thumbnail))

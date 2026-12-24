@@ -9,7 +9,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
-from preprocessor.core.model import PhotoData, ProjectData
+from preprocessor.core.serialization import Photo
 from preprocessor.gui.model import QPhotoModel, QProjectModel
 from preprocessor.gui.photo_editor_widget import PhotoEditorWidget, Tool
 
@@ -25,11 +25,11 @@ def ensure_qapp(qapp: QApplication) -> QApplication:
 
 def _make_photo(path: str = "/nonexistent/photo.jpg") -> QPhotoModel:
     """Minimal QPhotoModel with no real image file on disk."""
-    return QPhotoModel(PhotoData(image_id="test_img", original_filename=Path(path)))
+    return QPhotoModel(Photo(id="test_img", image_path=Path(path), width=800, height=600, metadata={}))
 
 
 def _make_project() -> QProjectModel:
-    return QProjectModel(ProjectData())
+    return QProjectModel()
 
 
 @pytest.fixture

@@ -1,3 +1,4 @@
+from datetime import date, datetime, time
 from typing import ClassVar
 
 from PySide6.QtCore import Signal
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from preprocessor.core.serialization.metadata import parse_date_or_datetime
 from preprocessor.gui.designer.ui_editor_dock import Ui_EditorDock
 from preprocessor.gui.model import QPhotoModel
 from preprocessor.gui.utils import _dt_to_qdatetime
@@ -91,7 +93,7 @@ class EditorDockWidget(QDockWidget):
     def _display_metadata_plaintextedit(self, field_name: str) -> None:
         label: QLabel = getattr(self.ui, f"lblMetadata{to_upper_camel_case(field_name)}")
         textbox: QPlainTextEdit = getattr(self.ui, f"txtMetadata{to_upper_camel_case(field_name)}")
-        value = getattr(self.current_photo.metadata, field_name, "") if self.current_photo else ""
+        value = self.current_photo.metadata_value(field_name) if self.current_photo else ""
 
         label.setVisible(bool(value))
         textbox.setVisible(bool(value))
@@ -100,25 +102,33 @@ class EditorDockWidget(QDockWidget):
     def _display_metadata_datetime(self, field_name: str) -> None:
         label: QLabel = getattr(self.ui, f"lblMetadata{to_upper_camel_case(field_name)}")
         datebox: QDateTimeEdit = getattr(self.ui, f"dteMetadata{to_upper_camel_case(field_name)}")
-        value = getattr(self.current_photo.metadata, field_name, None) if self.current_photo else None
+        value = self.current_photo.metadata_value(field_name) if self.current_photo else None
 
-        label.setVisible(bool(value))
-        datebox.setVisible(bool(value))
-        datebox.setDateTime(_dt_to_qdatetime(value))
+        parsed_value = parse_date_or_datetime(value) if value is not None else None
+        label.setVisible(parsed_value is not None)
+        datebox.setVisible(parsed_value is not None)
+        parsed_datetime = (
+            parsed_value
+            if isinstance(parsed_value, datetime)
+            else datetime.combine(parsed_value, time())
+            if isinstance(parsed_value, date)
+            else None
+        )
+        datebox.setDateTime(_dt_to_qdatetime(parsed_datetime))
 
     def _display_metadata_doublespinbox(self, field_name: str) -> None:
         label: QLabel = getattr(self.ui, f"lblMetadata{to_upper_camel_case(field_name)}")
         spinbox: QDoubleSpinBox = getattr(self.ui, f"numMetadata{to_upper_camel_case(field_name)}")
-        value = getattr(self.current_photo.metadata, field_name, None) if self.current_photo else None
+        value = self.current_photo.metadata_value(field_name) if self.current_photo else None
 
         label.setVisible(bool(value))
         spinbox.setVisible(bool(value))
-        spinbox.setValue(value if value is not None else 0.0)
+        spinbox.setValue(float(value) if isinstance(value, (int, float)) else 0.0)
 
     def _display_metadata_textbox(self, field_name: str) -> None:
         label: QLabel = getattr(self.ui, f"lblMetadata{to_upper_camel_case(field_name)}")
         textbox: QLineEdit = getattr(self.ui, f"txtMetadata{to_upper_camel_case(field_name)}")
-        value = getattr(self.current_photo.metadata, field_name, "") if self.current_photo else ""
+        value = self.current_photo.metadata_value(field_name) if self.current_photo else ""
 
         label.setVisible(bool(value))
         textbox.setVisible(bool(value))

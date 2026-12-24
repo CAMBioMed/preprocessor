@@ -1,12 +1,16 @@
 import contextlib
 import logging
+import os
 from pathlib import Path
 from typing import Any
+from uuid import UUID, uuid4
 
+from pydantic import JsonValue
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
-from preprocessor.core.model import ProjectData
+from preprocessor.core.serialization.folder import Folder
+from preprocessor.core.serialization.project import Project
 from preprocessor.gui.model._q_list_model import QListModel
 from preprocessor.gui.model._q_model import QModel
 from preprocessor.gui.model._q_photo_model import QPhotoModel
@@ -14,19 +18,38 @@ from preprocessor.gui.model._q_photo_model import QPhotoModel
 logger = logging.getLogger(__name__)
 
 
-class QProjectModel(QModel[ProjectData]):
+class QProjectModel(QModel[Project]):
     """The model for a project, used for the GUI."""
 
-    on_project_file_changed: Signal = Signal(Path)
+    on_id_changed: Signal = Signal(object)
+    on_name_changed: Signal = Signal(str)
+    on_metadata_changed: Signal = Signal(object)
+    on_folders_changed: Signal = Signal(object)
+    on_project_file_changed: Signal = Signal(object)
     on_photos_changed: Signal = Signal()
-    on_photos_path_changed: Signal = Signal(object)  # Emits Path | None
-    on_export_path_changed: Signal = Signal(object)  # Emits Path | None
+    on_photos_path_changed: Signal = Signal(object)
+    on_export_path_changed: Signal = Signal(object)
 
     _photos: QListModel[QPhotoModel]
     _connected_photos: set[QPhotoModel]
+    _project_file: Path | None
+    _photos_path: Path | None
+    _export_path: Path | None
 
-    def __init__(self, data: ProjectData | dict[str, Any] | None = None) -> None:
-        super().__init__(model_cls=ProjectData, data=data)
+    def __init__(
+        self,
+        data: Project | dict[str, Any] | None = None,
+        *,
+        project_file: Path | None = None,
+        photos_path: Path | None = None,
+        export_path: Path | None = None,
+    ) -> None:
+        if data is None:
+            data = Project(id=uuid4(), name="Untitled Project", metadata={}, photos=[], folders=[])
+        super().__init__(model_cls=Project, data=data)
+        self._project_file = project_file
+        self._photos_path = photos_path
+        self._export_path = export_path
 
         # Create QListModel containers for interactive use
         self._photos = QListModel[QPhotoModel](parent=self)
@@ -47,11 +70,14 @@ class QProjectModel(QModel[ProjectData]):
         The file path where the project is or will be saved, or None if not set.
         This property is not serialized/deserialized.
         """
-        return self._data.project_file
+        return self._project_file
 
     @project_file.setter
     def project_file(self, path: Path | None) -> None:
-        self._set_field("project_file", path)
+        if self._project_file != path:
+            self._project_file = path
+            self.on_project_file_changed.emit(path)
+            self.on_changed.emit()
 
     @property
     def photos(self) -> QListModel[QPhotoModel]:
@@ -59,22 +85,64 @@ class QProjectModel(QModel[ProjectData]):
         return self._photos
 
     @property
+    def id(self) -> UUID:
+        """The validated project UUID."""
+        return self._data.id
+
+    @id.setter
+    def id(self, value: UUID) -> None:
+        self._set_field("id", value)
+
+    @property
+    def name(self) -> str:
+        """The project display name."""
+        return self._data.name
+
+    @name.setter
+    def name(self, value: str) -> None:
+        self._set_field("name", value)
+
+    @property
+    def metadata(self) -> dict[str, JsonValue]:
+        """The project metadata dictionary."""
+        return self._data.metadata
+
+    @metadata.setter
+    def metadata(self, value: dict[str, JsonValue]) -> None:
+        self._set_field("metadata", value)
+
+    @property
+    def folders(self) -> list[Folder]:
+        """The project's serialized folder tree."""
+        return self._data.folders
+
+    @folders.setter
+    def folders(self, value: list[Folder]) -> None:
+        self._set_field("folders", value)
+
+    @property
     def photos_path(self) -> Path | None:
-        """The file path from which photos were last added, or None if not set."""
-        return self._data.photos_path
+        """The session-only directory from which photos were last added."""
+        return self._photos_path
 
     @photos_path.setter
     def photos_path(self, path: Path | None) -> None:
-        self._set_field("photos_path", path)
+        if self._photos_path != path:
+            self._photos_path = path
+            self.on_photos_path_changed.emit(path)
+            self.on_changed.emit()
 
     @property
     def export_path(self) -> Path | None:
-        """The file path where the photos will be exported to, or None if not set."""
-        return self._data.export_path
+        """The session-only directory to which photos will be exported."""
+        return self._export_path
 
     @export_path.setter
     def export_path(self, path: Path | None) -> None:
-        self._set_field("export_path", path)
+        if self._export_path != path:
+            self._export_path = path
+            self.on_export_path_changed.emit(path)
+            self.on_changed.emit()
 
     #####################
     ## Signal Handlers ##
@@ -109,7 +177,7 @@ class QProjectModel(QModel[ProjectData]):
         """
         if not QProjectModel.save_project_if_dirty(parent, old_project, initial_dir):
             return None
-        return QProjectModel(ProjectData())
+        return QProjectModel()
 
     @staticmethod
     def open_project(
@@ -240,9 +308,15 @@ class QProjectModel(QModel[ProjectData]):
         if not QProjectModel.save_project_if_dirty(parent, old_project, initial_dir):
             return None
         try:
-            project_data = ProjectData.load_from_file(new_project_file)
-            project_model = QProjectModel(project_data)
-            project_model.project_file = new_project_file
+            project = Project.load_from_file(new_project_file)
+            photo_dirs = [photo.image_path.parent for photo in project.photos]
+            photos_path = Path(os.path.commonpath(photo_dirs)) if photo_dirs else None
+            project_model = QProjectModel(
+                project,
+                project_file=new_project_file,
+                photos_path=photos_path,
+                export_path=None,
+            )
             project_model.mark_clean()
             return project_model
         except FileNotFoundError as exc:
@@ -255,7 +329,7 @@ class QProjectModel(QModel[ProjectData]):
                 )
             return None
         except ValueError as exc:
-            logger.exception("Failed to open project file %s: %s", new_project_file, exc_info=exc)
+            logger.exception("Failed to open project file %s: %s", new_project_file, exc, exc_info=exc)
             if QApplication.instance() is not None:
                 QMessageBox.critical(
                     parent,
@@ -279,8 +353,8 @@ class QProjectModel(QModel[ProjectData]):
         :return: True if the project was successfully saved, or False if the operation failed.
         """
         try:
-            project_data = project_model._data
-            project_data.save_to_file(path)
+            project = project_model._data
+            project.save_to_file(path)
             project_model.project_file = path
             project_model.mark_clean()
         except Exception as exc:

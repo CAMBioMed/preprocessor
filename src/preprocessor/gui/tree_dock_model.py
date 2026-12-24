@@ -140,11 +140,11 @@ class TreeDockModel(QAbstractItemModel):
         relative_directories: list[tuple[Path, Path]] = []
         if root_path is not None:
             for photo in photo_list:
-                photo_directory = photo.original_filename.parent
+                photo_directory = photo.image_path.parent
                 try:
                     relative_directory = photo_directory.relative_to(root_path)
                 except ValueError as error:
-                    message = f"photo path is outside project directory: {photo.original_filename}"
+                    message = f"photo path is outside project directory: {photo.image_path}"
                     raise ValueError(message) from error
                 grouped.setdefault(photo_directory, []).append(photo)
                 relative_directories.append((photo_directory, relative_directory))

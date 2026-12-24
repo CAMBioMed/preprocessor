@@ -1,6 +1,9 @@
+from datetime import date, datetime
 from pathlib import Path
 
-from preprocessor.core.model import PhotoData
+from pydantic import JsonValue
+
+from preprocessor.core.serialization import Photo
 from preprocessor.gui.jobs.qjobs import QJob
 
 
@@ -11,7 +14,7 @@ class AddPhotoJob(QJob):
     This core logic is shared by the GUI and tests to avoid duplication.
     """
 
-    result: PhotoData | None = None
+    result: Photo | None = None
     """The result of this job."""
 
     def __init__(self, filepath: Path | str, name: str | None = None) -> None:
@@ -24,7 +27,7 @@ class AddPhotoJob(QJob):
         self.result = None
 
     def process(self) -> None:  # type: ignore[override]
-        """Create PhotoData and extract EXIF metadata."""
+        """Create a photo with imported dimensions and JSON-compatible EXIF metadata."""
         self.assert_not_cancelled()
 
         # Import here to avoid circular imports at module import time
@@ -35,29 +38,33 @@ class AddPhotoJob(QJob):
         from preprocessor.processing.exif import extract_exif_metadata
 
         with Image.open(self._filepath) as img:
-            _width, _height = img.size
-
-        # Create PhotoData (a pydantic BaseModel) which is safe to pass across threads
-        data = PhotoData(
-            image_id=self._filepath.stem,
-            original_filename=self._filepath,
-        )
+            width, height = img.size
 
         self.assert_not_cancelled()
 
         exif_data = extract_exif_metadata(self._filepath)
 
-        # Fill metadata fields on the PhotoData.model (MetadataData)
-        md = data.metadata
-        md.date = exif_data.get("DateTime")
-        md.photographer = exif_data.get("Photographer")
-        md.camera = exif_data.get("Camera")
-        md.comments = exif_data.get("Comments")
-        md.latitude = exif_data.get("Latitude")
-        md.longitude = exif_data.get("Longitude")
+        metadata: dict[str, JsonValue] = {}
+        for key, exif_key in (
+            ("date", "DateTime"),
+            ("photographer", "Photographer"),
+            ("camera", "Camera"),
+            ("comments", "Comments"),
+            ("latitude", "Latitude"),
+            ("longitude", "Longitude"),
+        ):
+            value = exif_data.get(exif_key)
+            if value is not None:
+                metadata[key] = value.isoformat() if isinstance(value, (date, datetime)) else value
 
-        # Return the data object; the main thread will create the QPhotoModel QObject
-        self.result = data
+        # The main thread creates the QPhotoModel QObject from validated data.
+        self.result = Photo(
+            id=self._filepath.stem,
+            image_path=self._filepath,
+            width=width,
+            height=height,
+            metadata=metadata,
+        )
         # Report trivial progress/status
         self.update_progress(1, 1)
         self.update_status("Added")

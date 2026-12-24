@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import Any, ClassVar
+from datetime import date, datetime, time
+from typing import Any, ClassVar, cast
 
 from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import (
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from preprocessor.core.serialization.metadata import parse_date_or_datetime
 from preprocessor.gui.designer.ui_metadata_dialog import Ui_MetadataDialog
 from preprocessor.gui.model import QApplicationState, QPhotoModel
 from preprocessor.gui.utils import _dt_to_qdatetime
@@ -85,9 +86,9 @@ class MetadataDialog(QDialog):
             self.ui.txtFilename.setVisible(True)
             self.ui.txtFilenameVarious.setVisible(False)
 
-            filename_value = self.selected_photos[0].metadata.filename
+            filename_value = self.selected_photos[0].metadata_value("filename")
 
-            if filename_value is not None:
+            if isinstance(filename_value, str):
                 self.ui.chkFilename.setChecked(True)
                 self.ui.txtFilename.setText(filename_value)
                 self.ui.txtFilename.setPlaceholderText(filename_value)
@@ -160,7 +161,12 @@ class MetadataDialog(QDialog):
 
         if common_value is not None and common_value is not _DIFFERENT:
             checkbox.setChecked(True)
-            datebox.setDateTime(_dt_to_qdatetime(common_value))
+            parsed_value = parse_date_or_datetime(common_value) if common_value is not None else None
+            if isinstance(parsed_value, date):
+                parsed_value = (
+                    parsed_value if isinstance(parsed_value, datetime) else datetime.combine(parsed_value, time())
+                )
+            datebox.setDateTime(_dt_to_qdatetime(parsed_value))
         else:
             checkbox.setChecked(False)
             datebox.setDateTime(QDateTime())
@@ -235,11 +241,10 @@ class MetadataDialog(QDialog):
         datebox.setVisible(overriding)
         common_datebox.setVisible(not overriding and common_value is not _DIFFERENT)
         various_textbox.setVisible(not overriding and common_value is _DIFFERENT)
-        common_datebox.setDateTime(
-            _dt_to_qdatetime(common_value)
-            if common_value is not _DIFFERENT and common_value is not None
-            else QDateTime()
-        )
+        parsed_value = parse_date_or_datetime(common_value) if common_value is not _DIFFERENT else None
+        if isinstance(parsed_value, date) and not isinstance(parsed_value, datetime):
+            parsed_value = datetime.combine(parsed_value, time())
+        common_datebox.setDateTime(_dt_to_qdatetime(parsed_value) if parsed_value is not None else QDateTime())
 
     def _update_metadata_intspinbox(self, field_name: str) -> None:
         checkbox: QCheckBox = getattr(self.ui, f"chk{to_upper_camel_case(field_name)}")
@@ -274,9 +279,9 @@ class MetadataDialog(QDialog):
         """
         if not self.selected_photos:
             return None
-        first_val = getattr(self.selected_photos[0].metadata, attr_name, None)
+        first_val = self.selected_photos[0].metadata_value(attr_name)
         for p in self.selected_photos:
-            if getattr(p.metadata, attr_name, None) != first_val:
+            if p.metadata_value(attr_name) != first_val:
                 return _DIFFERENT
         return first_val
 
@@ -288,11 +293,15 @@ class MetadataDialog(QDialog):
         for field_name in self.fields:
             checkbox: QCheckBox = getattr(self.ui, f"chk{to_upper_camel_case(field_name)}")
             checkbox.setChecked(True)
-            value = getattr(current_photo.metadata, field_name, None)
+            value = current_photo.metadata_value(field_name)
             if field_name == "date":
                 datebox: QDateTimeEdit = getattr(self.ui, f"dte{to_upper_camel_case(field_name)}")
-                if isinstance(value, datetime):
-                    datebox.setDateTime(_dt_to_qdatetime(value))
+                parsed_date = parse_date_or_datetime(value) if value is not None else None
+                if isinstance(parsed_date, date):
+                    parsed_datetime = (
+                        parsed_date if isinstance(parsed_date, datetime) else datetime.combine(parsed_date, time())
+                    )
+                    datebox.setDateTime(_dt_to_qdatetime(parsed_datetime))
                 else:
                     datebox.setDateTime(QDateTime())
             elif field_name == "height":
@@ -315,7 +324,7 @@ class MetadataDialog(QDialog):
         # Handle the filename field
         if len(self.selected_photos) == 1 and self.ui.chkFilename.isChecked():
             filename_value = self.ui.txtFilename.text()
-            self.selected_photos[0].metadata.filename = filename_value if filename_value else None
+            self.selected_photos[0].set_metadata_value("filename", filename_value)
 
         # Handle the other fields
         for field_name in self.fields:
@@ -324,7 +333,7 @@ class MetadataDialog(QDialog):
                 new_value: Any
                 if field_name == "date":
                     datebox: QDateTimeEdit = getattr(self.ui, f"dte{to_upper_camel_case(field_name)}")
-                    new_value = datebox.dateTime().toPython()
+                    new_value = cast("datetime", datebox.dateTime().toPython())
                 elif field_name == "height":
                     intspinbox: QSpinBox = getattr(self.ui, f"num{to_upper_camel_case(field_name)}")
                     new_value = intspinbox.value()
@@ -335,5 +344,5 @@ class MetadataDialog(QDialog):
                     textbox: QLineEdit = getattr(self.ui, f"txt{to_upper_camel_case(field_name)}")
                     new_value = textbox.text()
                 for photo in self.selected_photos:
-                    setattr(photo.metadata, field_name, new_value)
+                    photo.set_metadata_value(field_name, new_value)
         self.accept()

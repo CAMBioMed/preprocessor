@@ -126,7 +126,7 @@ class PhotoEditorWidget(QWidget):
         self._view_pan = QPointF(0.0, 0.0)
 
         if photo is not None:
-            original_path = photo.original_filename
+            original_path = photo.image_path
             # Load a QPixmap for fast rendering and also attempt to load a cv image
             self._pixmap = QPixmap(str(original_path))
             self._photo = photo

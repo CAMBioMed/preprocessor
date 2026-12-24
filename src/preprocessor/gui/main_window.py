@@ -1,13 +1,14 @@
 import logging
 import warnings
 from pathlib import Path
+from uuid import uuid4
 
 from PySide6.QtCore import QObject, Qt, Slot
 from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QWidget
 
 from preprocessor import app_formal_name
-from preprocessor.core.model import PhotoData
+from preprocessor.core.serialization import Photo
 from preprocessor.core.transform.detect_quadrat_analysis import (
     DetectQuadratAnalysisJob,
     defaultParams,
@@ -281,7 +282,7 @@ class MainWindow(QMainWindow):
             return
 
         # Group the photos
-        groups = PhotoData.group_photos(photo._data for photo in self.model.current_project.photos)
+        groups = Photo.group_photos(photo._data for photo in self.model.current_project.photos)
 
         # Show the progress UI and start export
         jobs: list[QJob] = []
@@ -300,7 +301,7 @@ class MainWindow(QMainWindow):
         if photo is None:
             return
 
-        original_path = photo.original_filename
+        original_path = photo.image_path
         try:
             image = ImageRGB.from_file(original_path)
             job = DetectQuadratAnalysisJob(image, defaultParams)
@@ -418,11 +419,17 @@ class MainWindow(QMainWindow):
             if response != QMessageBox.StandardButton.Yes:
                 return
 
+        photo_ids = {photo.id for photo in project._data.iter_photos()}
+
         class _AppendHelper(QObject):
             @Slot(object, bool)
             def handle_job_success(self, job: AddPhotoJob, _result: None) -> None:
                 photo_data = job.result
                 if photo_data is not None:
+                    # Stems can repeat across directories or repeated imports.
+                    if photo_data.id in photo_ids:
+                        photo_data.id = str(uuid4())
+                    photo_ids.add(photo_data.id)
                     project.photos.append(QPhotoModel(photo_data))
 
         photo_count_before = len(project.photos)
