@@ -3,10 +3,13 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+from typing import cast
+from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
 
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.core.serialization.project import Project
 from preprocessor.core.serialization.project_file import (
     ProjectFile,
@@ -44,6 +47,22 @@ def photo_document(photo_id: str, relative_path: Path) -> dict[str, object]:
     }
 
 
+def label_documents() -> list[dict[str, object]]:
+    """Return ordered labels with known, unknown, and partially known CoralNet values."""
+
+    return [
+        {"id": PROJECT_ID, "name": "Corail é", "coralnet_short_code": " AC ", "coralnet_id": 42},
+        {"id": FOLDER_ID, "name": "Unknown", "coralnet_short_code": None, "coralnet_id": None},
+        {"id": NESTED_FOLDER_ID, "name": "Partial", "coralnet_short_code": None, "coralnet_id": 0},
+        {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Code only",
+            "coralnet_short_code": "CO",
+            "coralnet_id": None,
+        },
+    ]
+
+
 def nested_project_document() -> dict[str, object]:
     """Return a representative nested project-file document."""
 
@@ -52,6 +71,7 @@ def nested_project_document() -> dict[str, object]:
         "project": {
             "id": PROJECT_ID,
             "name": "Example project",
+            "labels": label_documents(),
             "metadata": {"shared": "project", "project_only": True},
             "photos": [photo_document(TOP_LEVEL_PHOTO_ID, RELATIVE_TOP_LEVEL_PHOTO_PATH)],
             "folders": [
@@ -99,8 +119,11 @@ def test_should_emit_relative_path_metadata_quadrat_and_trailing_newline_when_pr
     # Act
     project_json = dumps_project(project_file, project_dir=tmp_path)
     dumped = json.loads(project_json)
+    loaded = loads_project(project_json, project_dir=tmp_path)
 
     # Assert
+    assert loaded == project_file
+    assert dumped["project"]["labels"] == label_documents()
     assert project_json.endswith("\n")
     assert not project_json.endswith("\n\n")
     top_level_photo = dumped["project"]["photos"][0]
@@ -200,6 +223,9 @@ def test_should_round_trip_project_json_when_project_methods_are_used(tmp_path: 
     # Assert
     dumped = json.loads(project_json)
     assert dumped["photos"][0]["image_path"] == str(RELATIVE_TOP_LEVEL_PHOTO_PATH)
+    assert dumped["labels"] == [
+        {key: value for key, value in label.items() if value is not None} for label in label_documents()
+    ]
     assert loaded == project
 
 
@@ -220,6 +246,50 @@ def test_should_create_parent_and_round_trip_project_when_project_is_saved(tmp_p
     # Assert
     assert project_path.exists()
     assert loaded == project
+
+
+def test_should_load_empty_labels_when_version_one_file_omits_labels(tmp_path: Path) -> None:
+    """Should load empty labels when a version-one file omits labels."""
+
+    # Arrange
+    document = nested_project_document()
+    del cast("dict[str, object]", document["project"])["labels"]
+    project_path = tmp_path / "legacy.json"
+    project_path.write_text(json.dumps(document), encoding="utf-8")
+
+    # Act
+    loaded = read_project(project_path)
+    dumped = json.loads(dumps_project(loaded))
+
+    # Assert
+    assert loaded.schema_version == 1
+    assert loaded.project.labels == []
+    assert dumped["project"]["labels"] == []
+
+
+def test_should_round_trip_appended_label_when_default_list_was_omitted(tmp_path: Path) -> None:
+    """Should round-trip an appended label when the default list was omitted."""
+
+    # Arrange
+    document = nested_project_document()
+    del cast("dict[str, object]", document["project"])["labels"]
+    project = loads_project(json.dumps(document), project_dir=tmp_path).project
+    label = AnnotationLabel(id=UUID(PROJECT_ID), name="Corail é")
+    project.labels.append(label)
+    project_path = tmp_path / "appended.json"
+
+    # Act
+    project_json = project.to_json(project_dir=tmp_path)
+    json_loaded = Project.from_json(project_json, project_dir=tmp_path)
+    project.save_to_file(project_path)
+    file_loaded = Project.load_from_file(project_path)
+
+    # Assert
+    assert json.loads(project_json)["labels"] == [{"id": PROJECT_ID, "name": "Corail é"}]
+    assert json_loaded == project
+    assert json_loaded.labels == [label]
+    assert file_loaded == project
+    assert file_loaded.labels == [label]
 
 
 def test_should_write_inherited_photo_metadata_to_csv(tmp_path: Path) -> None:
