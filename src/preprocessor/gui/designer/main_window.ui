@@ -53,6 +53,7 @@
     <addaction name="menuWindow_ShowThumbnailsPanel"/>
     <addaction name="menuWindow_ShowEditorPanel"/>
     <addaction name="menuWindow_ShowDirectoriesPanel"/>
+    <addaction name="menuWindow_ShowLabelsPanel"/>
    </widget>
    <widget class="QMenu" name="menuTools">
     <property name="title">
@@ -191,6 +192,11 @@
   <action name="menuWindow_ShowDirectoriesPanel">
    <property name="text">
     <string>Directories panel</string>
+   </property>
+  </action>
+  <action name="menuWindow_ShowLabelsPanel">
+   <property name="text">
+    <string>Labels panel</string>
    </property>
   </action>
   <action name="menuFile_ProjectSettings">

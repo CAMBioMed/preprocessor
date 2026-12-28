@@ -2,24 +2,188 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from uuid import UUID
 
 import cv2
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from PIL import Image
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtCore import QByteArray, QPoint, QSettings, Qt
+from PySide6.QtWidgets import QApplication, QDockWidget, QFileDialog, QMainWindow, QMessageBox
 from pytestqt.qtbot import QtBot
 
 import preprocessor.gui.main_window as main_window
 import preprocessor.gui.model._q_project_model as qpm_mod
 from preprocessor.core.serialization import CropParams, LensCorrectionParams, Photo, Point2D, RulerParams
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
+from preprocessor.core.serialization.project import Project
 from preprocessor.core.type_corners import Corners
 from preprocessor.gui.main_window import MainWindow
 from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
+from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 from preprocessor.gui.utils import patch_getOpenFileName_dialog
 from tests.preprocessor.gui.cls_FakeMsgBox import _FakeMsgBox
+
+
+def _labels_state(tmp_path: Path, names: tuple[str, ...] = ("Coral", "Algae")) -> QApplicationState:
+    """Create isolated settings and a clean project with fixed label identifiers."""
+    state = QApplicationState()
+    state.settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    state.main_window_geometry = QByteArray()
+    state.main_window_state = QByteArray()
+    state.current_project = QProjectModel(
+        Project(
+            id=UUID(int=100),
+            name="Project",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[AnnotationLabel(id=UUID(int=i), name=name) for i, name in enumerate(names)],
+        )
+    )
+    return state
+
+
+def _label_texts(window: MainWindow) -> list[str]:
+    """Return the visible label row texts."""
+    tree = window.labels_dock.ui.treeLabels
+    texts: list[str] = []
+    for i in range(tree.topLevelItemCount()):
+        item = tree.topLevelItem(i)
+        assert item is not None
+        texts.append(item.text(0))
+    return texts
+
+
+def test_should_show_labels_at_far_right_when_layout_is_fresh(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should show labels at far right when layout is fresh."""
+    # Arrange
+    window = MainWindow(_labels_state(tmp_path))
+    qtbot.addWidget(window)
+    window.resize(1400, 900)
+    # Act
+    window.show()
+    qtbot.waitExposed(window)
+    # Assert
+    qtbot.waitUntil(window.labels_dock.isVisible)
+    assert window.dockWidgetArea(window.labels_dock) == Qt.DockWidgetArea.RightDockWidgetArea
+    assert window.labels_dock.mapTo(window, QPoint()).x() > window.editor_dock.mapTo(window, QPoint()).x()
+    assert _label_texts(window) == ["Coral", "Algae"]
+    assert window.labels_dock.objectName() == "LabelsDock"
+    # Act / Assert: Window action shows rather than toggles
+    window.labels_dock.close()
+    assert not window.labels_dock.isVisible()
+    window.ui.menuWindow_ShowLabelsPanel.trigger()
+    assert window.labels_dock.isVisible()
+    window.ui.menuWindow_ShowLabelsPanel.trigger()
+    assert window.labels_dock.isVisible()
+    assert _label_texts(window) == ["Coral", "Algae"]
+
+
+def test_should_follow_only_active_labels_when_projects_and_labels_change(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should follow only active labels when projects and labels change."""
+    # Arrange
+    state = _labels_state(tmp_path, ("A",))
+    project_a = state.current_project
+    project_b = QProjectModel(
+        Project(
+            id=UUID(int=101),
+            name="Project B",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[AnnotationLabel(id=UUID(int=10), name="B")],
+        ),
+        project_file=tmp_path / "project.pbproj",
+    )
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    # Act / Assert: project switch disconnects the formerly active project
+    state.current_project = project_b
+    source = tmp_path / "photo.jpg"
+    Image.new("RGB", (16, 16)).save(source)
+    photo = QPhotoModel(Photo(id="photo", image_path=source, width=16, height=16, metadata={}))
+    project_b.photos.append(photo)
+    state.current_photo = photo
+    assert _label_texts(window) == ["B"]
+    project_a.labels[0].name = "Detached"
+    assert _label_texts(window) == ["B"]
+    # Act / Assert: active child and structural changes refresh the tree
+    project_b.labels[0].name = "Renamed"
+    assert _label_texts(window) == ["Renamed"]
+    added = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=11), name="Added"))
+    project_b.labels.append(added)
+    assert _label_texts(window) == ["Renamed", "Added"]
+    project_b.labels.remove(added)
+    assert _label_texts(window) == ["Renamed"]
+    tree = window.labels_dock.ui.treeLabels
+    item = tree.topLevelItem(0)
+    assert item is not None
+    tree.setCurrentItem(item)
+    tree.itemDoubleClicked.emit(item, 0)
+    assert state.current_photo is photo
+    # Act / Assert: an empty project clears all old rows
+    state.current_project = QProjectModel()
+    assert _label_texts(window) == []
+    project_b.labels[0].name = "Also detached"
+    assert _label_texts(window) == []
+    assert state.current_photo is photo
+
+
+def test_should_restore_hidden_left_labels_when_layout_was_saved(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should restore hidden left labels when layout was saved."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    original = MainWindow(state)
+    qtbot.addWidget(original)
+    original.show()
+    qtbot.waitExposed(original)
+    original.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, original.labels_dock)
+    original.labels_dock.hide()
+    # Act
+    original.write_settings()
+    restored_state = _labels_state(tmp_path)
+    restored_state.read_settings()
+    restored = MainWindow(restored_state)
+    qtbot.addWidget(restored)
+    restored.show()
+    qtbot.waitExposed(restored)
+    # Assert
+    assert not restored.labels_dock.isVisible()
+    assert restored.dockWidgetArea(restored.labels_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+    restored.ui.menuWindow_ShowLabelsPanel.trigger()
+    assert restored.labels_dock.isVisible()
+    assert restored.dockWidgetArea(restored.labels_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+    assert _label_texts(restored) == ["Coral", "Algae"]
+
+
+def test_should_keep_labels_available_when_restoring_layout_without_labels(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should keep labels available when restoring layout without labels."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    legacy = QMainWindow()
+    qtbot.addWidget(legacy)
+    for name, area in (
+        ("EditorDock", Qt.DockWidgetArea.RightDockWidgetArea),
+        ("TreeDock", Qt.DockWidgetArea.LeftDockWidgetArea),
+        ("ThumbnailDock", Qt.DockWidgetArea.BottomDockWidgetArea),
+    ):
+        dock = QDockWidget(legacy)
+        dock.setObjectName(name)
+        legacy.addDockWidget(area, dock)
+    state.main_window_state = legacy.saveState()
+    # Act
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    # Assert
+    assert window.labels_dock.isVisible()
+    assert window.dockWidgetArea(window.labels_dock) == Qt.DockWidgetArea.RightDockWidgetArea
+    assert _label_texts(window) == ["Coral", "Algae"]
 
 
 @pytest.fixture(autouse=True)

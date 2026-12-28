@@ -21,6 +21,7 @@ from preprocessor.gui.editor_dock_widget import EditorDockWidget
 from preprocessor.gui.jobs.add_photo_job import AddPhotoJob
 from preprocessor.gui.jobs.export_photo_job import ExportPhotoJob
 from preprocessor.gui.jobs.qjobs import QJob
+from preprocessor.gui.labels_dock_widget import LabelsDockWidget
 from preprocessor.gui.metadata_dialog import MetadataDialog
 from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
 from preprocessor.gui.photo_editor_widget import PhotoEditorWidget, Tool
@@ -46,6 +47,8 @@ class MainWindow(QMainWindow):
     """The dock widget with edit controls."""
     tree_dock: TreeDockWidget
     """The dock widget showing directories of project photos."""
+    labels_dock: LabelsDockWidget
+    """The dock widget showing project labels."""
     central_widget: PhotoEditorWidget
     """The central widget showing the image."""
     _bound_project: QProjectModel | None = None
@@ -60,6 +63,7 @@ class MainWindow(QMainWindow):
         self._create_thumbnail_dock()
         self._create_editor_dock()
         self._create_tree_dock()
+        self._create_labels_dock()
         self._create_photo_editor()
 
         self.model = model
@@ -79,6 +83,7 @@ class MainWindow(QMainWindow):
                 old_project.on_project_file_changed.disconnect(self._handle_project_file_changed)
                 old_project.on_dirty_changed.disconnect(self._handle_dirty_changed)
                 old_project.photos.on_changed.disconnect(self._handle_photos_changed)
+                old_project.on_labels_changed.disconnect(self._handle_labels_changed)
 
         self._bound_project = project
         # Connect new project
@@ -86,6 +91,7 @@ class MainWindow(QMainWindow):
             project.on_project_file_changed.connect(self._handle_project_file_changed)
             project.on_dirty_changed.connect(self._handle_dirty_changed)
             project.photos.on_changed.connect(self._handle_photos_changed)
+            project.on_labels_changed.connect(self._handle_labels_changed)
 
     def _handle_project_file_changed(self, _path: Path | None) -> None:
         """Handle when the project's file changes."""
@@ -183,6 +189,13 @@ class MainWindow(QMainWindow):
         self.tree_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.tree_dock)
 
+    def _create_labels_dock(self) -> None:
+        """Create the flat label tree to the right of the editor controls."""
+        self.labels_dock = LabelsDockWidget(self)
+        self.labels_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.labels_dock)
+        self.splitDockWidget(self.editor_dock, self.labels_dock, Qt.Orientation.Horizontal)
+
     def _create_photo_editor(self) -> None:
         """Create the central photo editor widget."""
         self.central_widget = PhotoEditorWidget(self)
@@ -211,6 +224,7 @@ class MainWindow(QMainWindow):
         self.ui.menuWindow_ShowThumbnailsPanel.triggered.connect(lambda: self.thumbnail_dock.setVisible(True))
         self.ui.menuWindow_ShowEditorPanel.triggered.connect(lambda: self.editor_dock.setVisible(True))
         self.ui.menuWindow_ShowDirectoriesPanel.triggered.connect(lambda: self.tree_dock.setVisible(True))
+        self.ui.menuWindow_ShowLabelsPanel.triggered.connect(lambda: self.labels_dock.setVisible(True))
 
         # Help menu
         self.ui.menuHelp_About.triggered.connect(self._handle_help_about_action)
@@ -492,9 +506,14 @@ class MainWindow(QMainWindow):
         """Handle when the selected photo changes."""
         self.model.current_photo = item
 
+    def _handle_labels_changed(self) -> None:
+        """Replace the label rows with the active project's current labels."""
+        self.labels_dock.set_labels(self.model.current_project.labels)
+
     def _handle_current_project_changed(self, project: QProjectModel) -> None:
         """Handle when the current project changes."""
         self._bind_project_signals(project)
+        self._handle_labels_changed()
         project_directory = project.project_file.parent.resolve() if project.project_file else None
         self.tree_dock.set_photos(project.photos, project_directory=project_directory, reset_active=True)
         self._update_window_title()

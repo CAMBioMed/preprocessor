@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'main_window.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.10.2
+## Created by: Qt User Interface Compiler version 6.11.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -62,6 +62,8 @@ class Ui_MainWindow(object):
         self.menuWindow_ShowEditorPanel.setObjectName(u"menuWindow_ShowEditorPanel")
         self.menuWindow_ShowDirectoriesPanel = QAction(MainWindow)
         self.menuWindow_ShowDirectoriesPanel.setObjectName(u"menuWindow_ShowDirectoriesPanel")
+        self.menuWindow_ShowLabelsPanel = QAction(MainWindow)
+        self.menuWindow_ShowLabelsPanel.setObjectName(u"menuWindow_ShowLabelsPanel")
         self.menuFile_ProjectSettings = QAction(MainWindow)
         self.menuFile_ProjectSettings.setObjectName(u"menuFile_ProjectSettings")
         self.menuFile_ProjectSettings.setMenuRole(QAction.MenuRole.NoRole)
@@ -118,6 +120,7 @@ class Ui_MainWindow(object):
         self.menuWindow.addAction(self.menuWindow_ShowThumbnailsPanel)
         self.menuWindow.addAction(self.menuWindow_ShowEditorPanel)
         self.menuWindow.addAction(self.menuWindow_ShowDirectoriesPanel)
+        self.menuWindow.addAction(self.menuWindow_ShowLabelsPanel)
         self.menuTools.addAction(self.menuTools_Move)
         self.menuTools.addAction(self.menuTools_DrawQuadrat)
         self.menuTools.addAction(self.menuTools_Ruler)
@@ -169,6 +172,7 @@ class Ui_MainWindow(object):
         self.menuWindow_ShowThumbnailsPanel.setText(QCoreApplication.translate("MainWindow", u"Thumbnails panel", None))
         self.menuWindow_ShowEditorPanel.setText(QCoreApplication.translate("MainWindow", u"Editor panel", None))
         self.menuWindow_ShowDirectoriesPanel.setText(QCoreApplication.translate("MainWindow", u"Directories panel", None))
+        self.menuWindow_ShowLabelsPanel.setText(QCoreApplication.translate("MainWindow", u"Labels panel", None))
         self.menuFile_ProjectSettings.setText(QCoreApplication.translate("MainWindow", u"Project Se&ttings...", None))
         self.menuTools_Move.setText(QCoreApplication.translate("MainWindow", u"Move", None))
         self.menuTools_DrawQuadrat.setText(QCoreApplication.translate("MainWindow", u"Draw quadrat", None))

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>LabelsDock</class>
+ <widget class="QDockWidget" name="LabelsDock">
+  <property name="windowTitle"><string>Labels</string></property>
+  <widget class="QWidget" name="dockWidgetContents">
+   <layout class="QGridLayout" name="gridLayout">
+    <property name="leftMargin"><number>3</number></property>
+    <property name="topMargin"><number>3</number></property>
+    <property name="rightMargin"><number>3</number></property>
+    <property name="bottomMargin"><number>3</number></property>
+    <item row="0" column="0">
+     <widget class="QTreeWidget" name="treeLabels">
+      <property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property>
+      <property name="dragEnabled"><bool>false</bool></property>
+      <property name="dragDropMode"><enum>QAbstractItemView::NoDragDrop</enum></property>
+      <property name="sortingEnabled"><bool>false</bool></property>
+      <property name="headerHidden"><bool>true</bool></property>
+      <column><property name="text"><string>Label</string></property></column>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
