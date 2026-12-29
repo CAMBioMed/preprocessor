@@ -1,7 +1,8 @@
-"""Read-only presentation of a project's flat labels."""
+"""Flat project label presentation and selection-aware editing intents."""
 
 from collections.abc import Iterable
 
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QDockWidget, QTreeWidgetItem, QWidget
 
 from preprocessor.gui.designer.ui_labels_dock import Ui_LabelsDock
@@ -9,7 +10,14 @@ from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelMod
 
 
 class LabelsDockWidget(QDockWidget):
-    """Display project labels in their supplied order without editing or grouping."""
+    """Display literal label names in order and request edits through toolbar intents."""
+
+    on_add_label_action: Signal = Signal()
+    """Request creation of a label in the active project."""
+    on_edit_label_action: Signal = Signal(object)
+    """Request editing the selected :class:`QAnnotationLabelModel` wrapper."""
+    on_remove_label_action: Signal = Signal(object)
+    """Request removal of the selected :class:`QAnnotationLabelModel` wrapper."""
 
     ui: Ui_LabelsDock
     """The dock's generated controls."""
@@ -19,11 +27,50 @@ class LabelsDockWidget(QDockWidget):
         super().__init__(parent)
         self.ui = Ui_LabelsDock()
         self.ui.setupUi(self)
+        self.ui.addLabelAction.triggered.connect(self._add_label)
+        self.ui.editLabelAction.triggered.connect(self._edit_selected_label)
+        self.ui.removeLabelAction.triggered.connect(self._remove_selected_label)
+        self.ui.treeLabels.itemSelectionChanged.connect(self._update_actions)
 
     def set_labels(self, labels: Iterable[QAnnotationLabelModel]) -> None:
-        """Replace all rows with literal label names; empty input clears the tree."""
+        """Consume labels once, retaining selection only for the identical wrapper."""
+        selected = self._selected_label()
         self.ui.treeLabels.clear()
         for label in labels:
             item = QTreeWidgetItem()
             item.setText(0, label.name)
+            item.setData(0, Qt.ItemDataRole.UserRole, label)
             self.ui.treeLabels.addTopLevelItem(item)
+            if label is selected:
+                self.ui.treeLabels.setCurrentItem(item)
+        self._update_actions()
+
+    def _selected_label(self) -> QAnnotationLabelModel | None:
+        """Return the selected row's wrapper, or ``None`` when no row is selected."""
+        items = self.ui.treeLabels.selectedItems()
+        if not items:
+            return None
+        label = items[0].data(0, Qt.ItemDataRole.UserRole)
+        return label if isinstance(label, QAnnotationLabelModel) else None
+
+    def _update_actions(self) -> None:
+        """Enable target-dependent actions only while a label is selected."""
+        selected = self._selected_label() is not None
+        self.ui.editLabelAction.setEnabled(selected)
+        self.ui.removeLabelAction.setEnabled(selected)
+
+    def _add_label(self) -> None:
+        """Emit an add intent for the active project."""
+        self.on_add_label_action.emit()
+
+    def _edit_selected_label(self) -> None:
+        """Emit an edit intent only for a currently selected wrapper."""
+        label = self._selected_label()
+        if label is not None:
+            self.on_edit_label_action.emit(label)
+
+    def _remove_selected_label(self) -> None:
+        """Emit a remove intent only for a currently selected wrapper."""
+        label = self._selected_label()
+        if label is not None:
+            self.on_remove_label_action.emit(label)

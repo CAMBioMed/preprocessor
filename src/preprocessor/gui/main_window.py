@@ -21,9 +21,10 @@ from preprocessor.gui.editor_dock_widget import EditorDockWidget
 from preprocessor.gui.jobs.add_photo_job import AddPhotoJob
 from preprocessor.gui.jobs.export_photo_job import ExportPhotoJob
 from preprocessor.gui.jobs.qjobs import QJob
+from preprocessor.gui.label_dialog import LabelDialog
 from preprocessor.gui.labels_dock_widget import LabelsDockWidget
 from preprocessor.gui.metadata_dialog import MetadataDialog
-from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
+from preprocessor.gui.model import QAnnotationLabelModel, QApplicationState, QPhotoModel, QProjectModel
 from preprocessor.gui.photo_editor_widget import PhotoEditorWidget, Tool
 from preprocessor.gui.progress_dialog import ProgressDialog
 from preprocessor.gui.project_settings_dialog import ProjectSettingsDialog
@@ -241,12 +242,29 @@ class MainWindow(QMainWindow):
         self.thumbnail_dock.on_apply_parameters_to_selected.connect(self._handle_apply_to_selected_action)
         self.thumbnail_dock.on_set_metadata_to_selected.connect(self._handle_edit_selected_metadata_action)
 
+        # Labels dock
+        self.labels_dock.on_add_label_action.connect(self._handle_add_label_action)
+        self.labels_dock.on_edit_label_action.connect(self._handle_edit_label_action)
+        self.labels_dock.on_remove_label_action.connect(self._handle_remove_label_action)
+
         # Directory tree dock
         self.tree_dock.model.on_active_directory_changed.connect(self._update_thumbnails)
 
         # Model
         self.model.on_current_project_changed.connect(self._handle_current_project_changed)
         self.model.on_current_photo_changed.connect(self._handle_current_photo_changed)
+
+    def _handle_add_label_action(self) -> None:
+        """Open a modal dialog to add a label to the active project."""
+        LabelDialog(self.model.current_project, parent=self).exec()
+
+    def _handle_edit_label_action(self, label: QAnnotationLabelModel) -> None:
+        """Open a modal dialog to edit the selected label without replacing it."""
+        LabelDialog(self.model.current_project, label=label, parent=self).exec()
+
+    def _handle_remove_label_action(self, label: QAnnotationLabelModel) -> None:
+        """Remove the selected label immediately using the project collection."""
+        self.model.current_project.labels.remove(label)
 
     def _handle_new_project_action(self) -> None:
         new_project = QProjectModel.new_project(self, self.model.current_project, self.model.projects_path)

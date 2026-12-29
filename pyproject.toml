@@ -251,6 +251,7 @@ files = [
     "src/preprocessor/gui/designer/apply_parameters_dialog.ui",
     "src/preprocessor/gui/designer/editor_dock.ui",
     "src/preprocessor/gui/designer/hsv_threshold.ui",
+    "src/preprocessor/gui/designer/label_dialog.ui",
     "src/preprocessor/gui/designer/launch_dialog.ui",
     "src/preprocessor/gui/designer/labels_dock.ui",
     "src/preprocessor/gui/designer/main_window.ui",
