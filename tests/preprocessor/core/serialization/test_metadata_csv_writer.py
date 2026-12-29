@@ -8,8 +8,8 @@ from pydantic import JsonValue
 from preprocessor.core.serialization import MetadataCsvWriter
 
 
-def test_should_match_metadata_data_csv_output_when_metadata_is_written() -> None:
-    """Should match MetadataData CSV output when metadata is written."""
+def test_should_write_supported_csv_columns_when_metadata_is_written() -> None:
+    """Should write supported CSV columns when metadata is written."""
 
     # Arrange
     output = StringIO(newline="")

@@ -1,4 +1,6 @@
+import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -11,11 +13,12 @@ from pytestqt.qtbot import QtBot
 
 import preprocessor.gui.main_window as main_window
 import preprocessor.gui.model._q_project_model as qpm_mod
-from preprocessor.core.model import PhotoData
-from preprocessor.core.serialization import Point2D
+from preprocessor.core.serialization import CropParams, LensCorrectionParams, Photo, Point2D, RulerParams
 from preprocessor.core.type_corners import Corners
 from preprocessor.gui.main_window import MainWindow
+from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
+from preprocessor.gui.utils import patch_getOpenFileName_dialog
 from tests.preprocessor.gui.cls_FakeMsgBox import _FakeMsgBox
 
 
@@ -37,7 +40,7 @@ def autodetection_window(
     project = QProjectModel.new_project(None, None, None)
     assert project is not None
     project.project_file = tmp_path / "project.pbproj"
-    photo = QPhotoModel(PhotoData(image_id="photo", original_filename=source))
+    photo = QPhotoModel(Photo(id="photo", image_path=source, width=64, height=64, metadata={}))
     project.photos.append(photo)
     model.current_project = project
     corners: list[Point2D] = [(5, 5), (55, 5), (55, 55), (5, 55)]
@@ -60,6 +63,40 @@ def autodetection_window(
 
 class TestMainWindow:
     """Tests for the MainWindow class in the preprocessor GUI."""
+
+    def test_should_keep_current_project_when_failed_open_dialog_is_closed(
+        self,
+        qtbot: QtBot,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        close_message_dialog: Callable[[], list[MessageDialog]],
+    ) -> None:
+        """Should keep current project when failed open dialog is closed."""
+        # Arrange
+        project_file = tmp_path / "invalid.pbproj"
+        project_file.write_text("{}", encoding="utf-8")
+        model = QApplicationState()
+        project = QProjectModel()
+        project.mark_clean()
+        model.current_project = project
+        initial_path = model.projects_path
+        window = MainWindow(model)
+        qtbot.addWidget(window)
+        window.show()
+        qtbot.waitExposed(window)
+        patch_getOpenFileName_dialog(str(project_file), monkeypatch)
+
+        # Act
+        dialogs = close_message_dialog()
+        window.ui.menuFile_OpenProject.trigger()
+
+        # Assert
+        assert len(dialogs) == 1
+        assert not dialogs[0].isVisible()
+        assert window.isVisible()
+        assert model.current_project is project
+        assert model.projects_path == initial_path
+        assert not project.dirty
 
     def test_should_add_photos_when_paths_are_selected(
         self, qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, auto_close_progress_dialog: object
@@ -114,7 +151,14 @@ class TestMainWindow:
         assert model.current_project.photos[0].name == photos[0].name
         assert model.current_project.photos[1].name == photos[1].name
 
-        # Trigger the Save action
+        # Act: edit metadata and parameters before saving.
+        imported = model.current_project.photos[0]
+        imported.set_metadata_value("site", " Reef ")
+        imported.lens_correction = LensCorrectionParams(enabled=False)
+        imported.crop = CropParams(enabled=False, quadrat=((0, 0), (10, 0), (10, 10), (0, 10)))
+        imported.ruler = RulerParams(enabled=True, points=((0, 0), (10, 10)))
+        expected_params = list(imported.params)
+        expected_dimensions = (imported.width, imported.height)
         main_win.ui.menuFile_SaveProject.trigger()
 
         # Assert: the project file was created on disk and contains the image filenames
@@ -122,6 +166,12 @@ class TestMainWindow:
         content = project_file.read_text(encoding="utf-8")
         assert photos[0].name in content
         assert photos[1].name in content
+        payload = json.loads(content)
+        saved_photo = payload["photos"][0]
+        assert {"id", "image_path", "width", "height", "metadata", "params"} <= saved_photo.keys()
+        assert saved_photo["image_path"] == "photos/IMG_1054.JPG"
+        assert not {"image_id", "original_filename", "photos_path", "export_path"} & saved_photo.keys()
+        assert not {"photos_path", "export_path"} & payload.keys()
 
         # Close the main window (simulate user quit)
         main_win.close()
@@ -133,6 +183,14 @@ class TestMainWindow:
         assert len(reopened_project_model.photos) == 2
         assert reopened_project_model.photos[0].name == photos[0].name
         assert reopened_project_model.photos[1].name == photos[1].name
+        reopened = reopened_project_model.photos[0]
+        assert reopened.image_path == photos[0]
+        assert (reopened.width, reopened.height) == expected_dimensions
+        assert reopened.width > 0
+        assert reopened.height > 0
+        assert reopened.metadata_value("date") == "2016-05-29T16:45:03"
+        assert reopened.metadata_value("site") == "Reef"
+        assert reopened.params == expected_params
 
     def test_should_filter_thumbnails_when_directory_is_activated(
         self, qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, auto_close_progress_dialog: object
@@ -193,6 +251,7 @@ class TestMainWindow:
         # Snapshot the flat project list identities and order
         flat_photos = list(model.current_project.photos)
         assert len(flat_photos) == 3
+        assert len({photo.id for photo in flat_photos}) == 3
 
         # Act: expand root and x, then double-click y to activate it
         tree_view = main_win.tree_dock.ui.treeView
@@ -268,9 +327,7 @@ class TestMainWindow:
         qtbot.waitUntil(lambda: len(project.photos) == 3, timeout=3000)
 
         # Assert: only JPEGs were appended, sorted by resolved path
-        assert [photo.original_filename for photo in project.photos] == sorted(
-            path.resolve() for path in expected_paths
-        )
+        assert [photo.image_path for photo in project.photos] == sorted(path.resolve() for path in expected_paths)
         assert project.photos_path == source_dir.resolve()
 
     def test_should_reject_all_paths_when_one_path_is_outside_project(
@@ -411,7 +468,7 @@ class TestMainWindow:
         qtbot.waitUntil(lambda: len(project.photos) == 10, timeout=3000)
 
         # Assert: all files were added without asking for confirmation
-        assert [photo.original_filename for photo in project.photos] == [path.resolve() for path in paths]
+        assert [photo.image_path for photo in project.photos] == [path.resolve() for path in paths]
 
     def test_should_leave_project_unchanged_when_eleven_files_are_declined(
         self, qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, auto_close_progress_dialog: object
@@ -515,7 +572,7 @@ class TestMainWindow:
 
         # Assert: the exact prompt was shown and every photo was added
         assert prompts == [("Confirm Add Photos", "Add 11 photos from 2 directories?")]
-        assert [photo.original_filename for photo in project.photos] == [path.resolve() for path in paths]
+        assert [photo.image_path for photo in project.photos] == [path.resolve() for path in paths]
         assert project.photos_path == first_dir.resolve()
 
     def test_should_report_no_photos_added_when_directory_is_empty(
@@ -707,8 +764,8 @@ def test_should_preserve_quadrat_when_autodetection_raises(
     record = next(record for record in caplog.records if record.name == main_window.__name__)
     assert record.levelno == logging.ERROR
     assert "autodetection failed" in record.getMessage()
-    assert str(photo.original_filename) in record.getMessage()
-    assert record.exc_info is not None
+    assert str(photo.image_path) in record.getMessage()
+    assert record.exc_info
     assert str(record.exc_info[1]) == "detector failure"
 
 
@@ -737,8 +794,8 @@ def test_should_preserve_quadrat_when_autodetection_image_loading_fails(
     record = next(record for record in caplog.records if record.name == main_window.__name__)
     assert record.levelno == logging.ERROR
     assert "autodetection failed" in record.getMessage()
-    assert str(photo.original_filename) in record.getMessage()
-    assert record.exc_info is not None
+    assert str(photo.image_path) in record.getMessage()
+    assert record.exc_info
     assert str(record.exc_info[1]) == "image loading failure"
 
 
@@ -778,7 +835,7 @@ def test_should_preserve_quadrat_when_autodetection_result_is_invalid(
     record = next(record for record in caplog.records if record.name == main_window.__name__)
     assert record.levelno == logging.WARNING
     assert "no valid quadrat" in record.getMessage()
-    assert str(photo.original_filename) in record.getMessage()
+    assert str(photo.image_path) in record.getMessage()
     assert record.exc_info is None
 
 

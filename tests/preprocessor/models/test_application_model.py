@@ -1,10 +1,11 @@
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from PySide6.QtCore import Slot
 from PySide6.QtWidgets import QApplication
 
-from preprocessor.core.model import ProjectData
+from preprocessor.core.serialization.project import Project
 from preprocessor.gui.model import QApplicationState, QProjectModel
 
 
@@ -38,7 +39,12 @@ class TestApplicationModel:
 
         app_model.on_current_project_changed.connect(handle_on_current_project_changed)
 
-        project_model0 = QProjectModel(ProjectData(project_file=Path("test_project0.json")))
+        project_model0 = QProjectModel(
+            Project(
+                id=UUID("00000000-0000-0000-0000-000000000001"), name="Project 0", metadata={}, photos=[], folders=[]
+            ),
+            project_file=Path("test_project0.json"),
+        )
 
         # Assert
         assert project_model0.parent() is None
@@ -57,7 +63,12 @@ class TestApplicationModel:
 
         # Act: Set current_project to project_model1
         raised_on_changed = False
-        project_model1 = QProjectModel(ProjectData(project_file=Path("test_project1.json")))
+        project_model1 = QProjectModel(
+            Project(
+                id=UUID("00000000-0000-0000-0000-000000000002"), name="Project 1", metadata={}, photos=[], folders=[]
+            ),
+            project_file=Path("test_project1.json"),
+        )
         app_model.current_project = project_model1
 
         # Assert

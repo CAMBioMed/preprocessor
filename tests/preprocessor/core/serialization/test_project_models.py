@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.core.serialization.crop_params import CropParams
 from preprocessor.core.serialization.folder import Folder
 from preprocessor.core.serialization.lens_correction_params import LensCorrectionParams
@@ -66,6 +67,86 @@ def project_document() -> dict[str, object]:
             ],
         },
     }
+
+
+@pytest.mark.parametrize("include_labels", [False, True])
+def test_should_load_empty_labels_when_labels_are_missing_or_empty(include_labels: bool) -> None:
+    """Should load empty labels when labels are missing or empty."""
+
+    # Arrange
+    raw_document = project_document()
+    if include_labels:
+        cast("dict[str, object]", raw_document["project"])["labels"] = []
+
+    # Act
+    project = ProjectFile.model_validate(raw_document).project
+
+    # Assert
+    assert project.labels == []
+
+
+@pytest.mark.parametrize("labels", [None, {}, [None], [{"id": "invalid", "name": "Coral"}]])
+def test_should_reject_labels_when_payload_is_invalid(labels: object) -> None:
+    """Should reject labels when the payload is invalid."""
+
+    # Arrange
+    raw_document = project_document()
+    cast("dict[str, object]", raw_document["project"])["labels"] = labels
+
+    # Act / Assert
+    with pytest.raises(ValidationError):
+        ProjectFile.model_validate(raw_document)
+
+
+def test_should_keep_defaults_independent_when_one_project_is_mutated() -> None:
+    """Should keep defaults independent when one project is mutated."""
+
+    # Arrange
+    first = ProjectFile.model_validate(project_document()).project
+    second = ProjectFile.model_validate(project_document()).project
+    label = AnnotationLabel(id=UUID(PROJECT_ID), name="Coral")
+
+    # Act
+    first.labels.append(label)
+
+    # Assert
+    assert first.labels == [label]
+    assert second.labels == []
+
+
+def test_should_reject_duplicate_label_ids_when_one_project_is_loaded() -> None:
+    """Should reject duplicate label IDs when one project is loaded."""
+
+    # Arrange
+    raw_document = project_document()
+    cast("dict[str, object]", raw_document["project"])["labels"] = [
+        {"id": PROJECT_ID, "name": "First"},
+        {"id": PROJECT_ID, "name": "Second"},
+    ]
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"duplicate label id: {PROJECT_ID}"):
+        ProjectFile.model_validate(raw_document)
+
+
+def test_should_preserve_repeated_values_when_label_ids_are_unique_within_each_project() -> None:
+    """Should preserve repeated values when label IDs are unique within each project."""
+
+    # Arrange
+    raw_document = project_document()
+    labels = [
+        {"id": FOLDER_ID, "name": "Coral", "coralnet_short_code": "AC", "coralnet_id": 42},
+        {"id": PROJECT_ID, "name": "Coral", "coralnet_short_code": "AC", "coralnet_id": 42},
+    ]
+    cast("dict[str, object]", raw_document["project"])["labels"] = labels
+
+    # Act
+    first = ProjectFile.model_validate(raw_document).project
+    second = ProjectFile.model_validate(raw_document).project
+
+    # Assert
+    assert first.labels == second.labels
+    assert [label.model_dump(mode="json") for label in first.labels] == labels
 
 
 def folders_payload(raw_document: dict[str, object]) -> list[dict[str, object]]:

@@ -12,7 +12,7 @@ class AbstractResult:
 @dataclass
 class OriginalResult(AbstractResult):
     final: MatLike | None
-    debug: None = None
+    debug: MatLike | None = None
 
 
 @dataclass

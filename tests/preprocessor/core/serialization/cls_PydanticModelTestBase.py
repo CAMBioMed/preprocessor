@@ -11,7 +11,8 @@ class PydanticModelTestBase[ModelT: BaseModel](ABC):
 
     @abstractmethod
     def update_model(self, model: ModelT, field_name: str, new_value: object) -> ModelT:
-        """Update and return the model with the specified field value.
+        """
+        Update and return the model with the specified field value.
 
         Concrete implementations must perform the model's boundary validation.
         """

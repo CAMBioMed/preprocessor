@@ -1,4 +1,3 @@
-from datetime import datetime
 from pathlib import Path
 
 from preprocessor.gui.jobs.add_photo_job import AddPhotoJob
@@ -22,9 +21,10 @@ def test_should_populate_photo_metadata_when_photo_model_is_appended(tmp_path: P
 
     # The photo metadata should have been populated from EXIF
     assert photo is not None
-    assert photo.metadata.camera == "Canon Canon PowerShot G9"
-    assert isinstance(photo.metadata.date, datetime)
-    assert photo.metadata.date == datetime(2016, 5, 29, 16, 45, 3)
-    # No GPS in these example images
-    assert photo.metadata.latitude is None
-    assert photo.metadata.longitude is None
+    assert photo.metadata["camera"] == "Canon Canon PowerShot G9"
+    assert photo.metadata["date"] == "2016-05-29T16:45:03"
+    assert photo.width > 0
+    assert photo.height > 0
+    # No GPS in these example images.
+    assert "latitude" not in photo.metadata
+    assert "longitude" not in photo.metadata

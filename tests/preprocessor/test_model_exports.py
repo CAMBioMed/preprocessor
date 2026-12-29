@@ -3,13 +3,8 @@ import importlib
 import pytest
 
 MODEL_EXPORTS = {
-    "preprocessor.core.model": {
-        "MetadataData": "_metadata_data",
-        "PhotoData": "_photo_data",
-        "ProjectData": "_project_data",
-    },
     "preprocessor.gui.model": {
-        "MetadataModel": "_q_metadata_model",
+        "QAnnotationLabelModel": "_q_annotation_label_model",
         "QApplicationState": "_q_application_state",
         "QListModel": "_q_list_model",
         "QModel": "_q_model",

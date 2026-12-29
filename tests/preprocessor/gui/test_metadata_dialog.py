@@ -14,8 +14,11 @@ from preprocessor.gui.utils import _dt_to_qdatetime
 def _make_photo(metadata: dict[str, Any] | None = None) -> QPhotoModel:
     # Create a minimal QPhotoModel with a given metadata dict
     data: dict[str, Any] = {
-        "image_id": "test_photo",
-        "original_filename": Path("IMG_TEST.JPG").resolve(),
+        "id": "test_photo",
+        "image_path": Path("IMG_TEST.JPG").resolve(),
+        "width": 640,
+        "height": 480,
+        "metadata": {},
     }
     if metadata is not None:
         data["metadata"] = metadata
@@ -29,7 +32,7 @@ def test_should_copy_current_metadata_and_apply_it_when_dialog_is_used(qtbot: Qt
 
         # Create a current photo with metadata
         current_meta: dict[str, object] = {
-            "date": datetime.fromisoformat("2024-06-01T12:00:00"),
+            "date": "2024-06-01T12:00:00",
             "partner": "PartnerA",
             "area": "Area1",
             "site": "SiteX",
@@ -101,23 +104,23 @@ def test_should_copy_current_metadata_and_apply_it_when_dialog_is_used(qtbot: Qt
         qtbot.mouseClick(dlg.ui.btnApply, Qt.MouseButton.LeftButton)
 
         # The selected target photo's metadata should now be updated
-        assert target_photo.metadata.date == datetime.fromisoformat("2024-06-01T12:00:00")
-        assert target_photo.metadata.partner == "PartnerA"
-        assert target_photo.metadata.area == "Area1"
-        assert target_photo.metadata.site == "SiteX"
-        assert target_photo.metadata.season == "Season2024"
-        assert target_photo.metadata.transect == "Transect5"
-        assert target_photo.metadata.height == 10
-        assert target_photo.metadata.latitude == 45.0
-        assert target_photo.metadata.longitude == -120.0
-        assert target_photo.metadata.depth == "5m"
-        assert target_photo.metadata.camera == "Canon EOS 5D"
-        assert target_photo.metadata.photographer == "Alice"
-        assert target_photo.metadata.water_quality == "Clear"
-        assert target_photo.metadata.strobes == "On"
-        assert target_photo.metadata.framing == "Tight"
-        assert target_photo.metadata.white_balance_card == "Yes"
-        assert target_photo.metadata.comments == "A sample comment"
+        assert target_photo.metadata_value("date") == "2024-06-01T12:00:00"
+        assert target_photo.metadata_value("partner") == "PartnerA"
+        assert target_photo.metadata_value("area") == "Area1"
+        assert target_photo.metadata_value("site") == "SiteX"
+        assert target_photo.metadata_value("season") == "Season2024"
+        assert target_photo.metadata_value("transect") == "Transect5"
+        assert target_photo.metadata_value("height") == 10
+        assert target_photo.metadata_value("latitude") == 45.0
+        assert target_photo.metadata_value("longitude") == -120.0
+        assert target_photo.metadata_value("depth") == "5m"
+        assert target_photo.metadata_value("camera") == "Canon EOS 5D"
+        assert target_photo.metadata_value("photographer") == "Alice"
+        assert target_photo.metadata_value("water_quality") == "Clear"
+        assert target_photo.metadata_value("strobes") == "On"
+        assert target_photo.metadata_value("framing") == "Tight"
+        assert target_photo.metadata_value("white_balance_card") == "Yes"
+        assert target_photo.metadata_value("comments") == "A sample comment"
 
 
 def test_should_apply_checked_metadata_to_multiple_photos_when_all_fields_are_checked(qtbot: QtBot) -> None:
@@ -128,7 +131,7 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_all_fields_are_ch
         # No current photo needed here
         photo1: QPhotoModel = _make_photo(
             metadata={
-                "date": datetime.fromisoformat("2024-06-01T12:00:00"),
+                "date": "2024-06-01T12:00:00",
                 "partner": "PartnerA",
                 "area": "Area1",
                 "site": "SiteX",
@@ -149,7 +152,7 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_all_fields_are_ch
         )
         photo2: QPhotoModel = _make_photo(
             metadata={
-                "date": datetime.fromisoformat("2026-01-02T01:23:45"),
+                "date": "2026-01-02T01:23:45",
                 "partner": "PartnerB",
                 "area": "Area2",
                 "site": "SiteY",
@@ -213,41 +216,41 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_all_fields_are_ch
         # Apply changes
         qtbot.mouseClick(dlg.ui.btnApply, Qt.MouseButton.LeftButton)
 
-        assert photo1.metadata.date == datetime.fromisoformat("2025-12-31T23:59:59")
-        assert photo1.metadata.partner == "PartnerX"
-        assert photo1.metadata.area == "AreaY"
-        assert photo1.metadata.site == "SiteZ"
-        assert photo1.metadata.season == "Season2025"
-        assert photo1.metadata.transect == "Transect15"
-        assert photo1.metadata.height == 15
-        assert photo1.metadata.latitude == 40.0
-        assert photo1.metadata.longitude == -100.0
-        assert photo1.metadata.depth == "15m"
-        assert photo1.metadata.camera == "Nikon D850"
-        assert photo1.metadata.photographer == "Charlie"
-        assert photo1.metadata.water_quality == "Moderate"
-        assert photo1.metadata.strobes == "Auto"
-        assert photo1.metadata.framing == "Medium"
-        assert photo1.metadata.white_balance_card == "Yes"
-        assert photo1.metadata.comments == "Updated comment"
+        assert photo1.metadata_value("date") == "2025-12-31T23:59:59"
+        assert photo1.metadata_value("partner") == "PartnerX"
+        assert photo1.metadata_value("area") == "AreaY"
+        assert photo1.metadata_value("site") == "SiteZ"
+        assert photo1.metadata_value("season") == "Season2025"
+        assert photo1.metadata_value("transect") == "Transect15"
+        assert photo1.metadata_value("height") == 15
+        assert photo1.metadata_value("latitude") == 40.0
+        assert photo1.metadata_value("longitude") == -100.0
+        assert photo1.metadata_value("depth") == "15m"
+        assert photo1.metadata_value("camera") == "Nikon D850"
+        assert photo1.metadata_value("photographer") == "Charlie"
+        assert photo1.metadata_value("water_quality") == "Moderate"
+        assert photo1.metadata_value("strobes") == "Auto"
+        assert photo1.metadata_value("framing") == "Medium"
+        assert photo1.metadata_value("white_balance_card") == "Yes"
+        assert photo1.metadata_value("comments") == "Updated comment"
 
-        assert photo2.metadata.date == datetime.fromisoformat("2025-12-31T23:59:59")
-        assert photo2.metadata.partner == "PartnerX"
-        assert photo2.metadata.area == "AreaY"
-        assert photo2.metadata.site == "SiteZ"
-        assert photo2.metadata.season == "Season2025"
-        assert photo2.metadata.transect == "Transect15"
-        assert photo2.metadata.height == 15
-        assert photo2.metadata.latitude == 40.0
-        assert photo2.metadata.longitude == -100.0
-        assert photo2.metadata.depth == "15m"
-        assert photo2.metadata.camera == "Nikon D850"
-        assert photo2.metadata.photographer == "Charlie"
-        assert photo2.metadata.water_quality == "Moderate"
-        assert photo2.metadata.strobes == "Auto"
-        assert photo2.metadata.framing == "Medium"
-        assert photo2.metadata.white_balance_card == "Yes"
-        assert photo2.metadata.comments == "Updated comment"
+        assert photo2.metadata_value("date") == "2025-12-31T23:59:59"
+        assert photo2.metadata_value("partner") == "PartnerX"
+        assert photo2.metadata_value("area") == "AreaY"
+        assert photo2.metadata_value("site") == "SiteZ"
+        assert photo2.metadata_value("season") == "Season2025"
+        assert photo2.metadata_value("transect") == "Transect15"
+        assert photo2.metadata_value("height") == 15
+        assert photo2.metadata_value("latitude") == 40.0
+        assert photo2.metadata_value("longitude") == -100.0
+        assert photo2.metadata_value("depth") == "15m"
+        assert photo2.metadata_value("camera") == "Nikon D850"
+        assert photo2.metadata_value("photographer") == "Charlie"
+        assert photo2.metadata_value("water_quality") == "Moderate"
+        assert photo2.metadata_value("strobes") == "Auto"
+        assert photo2.metadata_value("framing") == "Medium"
+        assert photo2.metadata_value("white_balance_card") == "Yes"
+        assert photo2.metadata_value("comments") == "Updated comment"
 
 
 def test_should_apply_checked_metadata_to_multiple_photos_when_first_selection_is_used(qtbot: QtBot) -> None:
@@ -258,7 +261,7 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_first_selection_i
         # No current photo needed here
         photo1: QPhotoModel = _make_photo(
             metadata={
-                "date": datetime.fromisoformat("2024-06-01T12:00:00"),
+                "date": "2024-06-01T12:00:00",
                 "partner": "PartnerA",
                 "area": "Area1",
                 "site": "SiteX",
@@ -279,7 +282,7 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_first_selection_i
         )
         photo2: QPhotoModel = _make_photo(
             metadata={
-                "date": datetime.fromisoformat("2026-01-02T01:23:45"),
+                "date": "2026-01-02T01:23:45",
                 "partner": "PartnerB",
                 "area": "Area2",
                 "site": "SiteY",
@@ -343,41 +346,41 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_first_selection_i
         # Apply changes
         qtbot.mouseClick(dlg.ui.btnApply, Qt.MouseButton.LeftButton)
 
-        assert photo1.metadata.date == datetime.fromisoformat("2025-12-31T23:59:59")
-        assert photo1.metadata.partner == "PartnerA"  # Unchanged
-        assert photo1.metadata.area == "AreaY"
-        assert photo1.metadata.site == "SiteX"  # Unchanged
-        assert photo1.metadata.season == "Season2025"
-        assert photo1.metadata.transect == "Transect5"  # Unchanged
-        assert photo1.metadata.height == 15
-        assert photo1.metadata.latitude == 45.0  # Unchanged
-        assert photo1.metadata.longitude == -100.0
-        assert photo1.metadata.depth == "5m"  # Unchanged
-        assert photo1.metadata.camera == "Nikon D850"
-        assert photo1.metadata.photographer == "Alice"  # Unchanged
-        assert photo1.metadata.water_quality == "Moderate"
-        assert photo1.metadata.strobes == "On"  # Unchanged
-        assert photo1.metadata.framing == "Medium"
-        assert photo1.metadata.white_balance_card == "Yes"  # Unchanged
-        assert photo1.metadata.comments == "Updated comment"
+        assert photo1.metadata_value("date") == "2025-12-31T23:59:59"
+        assert photo1.metadata_value("partner") == "PartnerA"  # Unchanged
+        assert photo1.metadata_value("area") == "AreaY"
+        assert photo1.metadata_value("site") == "SiteX"  # Unchanged
+        assert photo1.metadata_value("season") == "Season2025"
+        assert photo1.metadata_value("transect") == "Transect5"  # Unchanged
+        assert photo1.metadata_value("height") == 15
+        assert photo1.metadata_value("latitude") == 45.0  # Unchanged
+        assert photo1.metadata_value("longitude") == -100.0
+        assert photo1.metadata_value("depth") == "5m"  # Unchanged
+        assert photo1.metadata_value("camera") == "Nikon D850"
+        assert photo1.metadata_value("photographer") == "Alice"  # Unchanged
+        assert photo1.metadata_value("water_quality") == "Moderate"
+        assert photo1.metadata_value("strobes") == "On"  # Unchanged
+        assert photo1.metadata_value("framing") == "Medium"
+        assert photo1.metadata_value("white_balance_card") == "Yes"  # Unchanged
+        assert photo1.metadata_value("comments") == "Updated comment"
 
-        assert photo2.metadata.date == datetime.fromisoformat("2025-12-31T23:59:59")
-        assert photo2.metadata.partner == "PartnerB"  # Unchanged
-        assert photo2.metadata.area == "AreaY"
-        assert photo2.metadata.site == "SiteY"  # Unchanged
-        assert photo2.metadata.season == "Season2025"
-        assert photo2.metadata.transect == "Transect10"  # Unchanged
-        assert photo2.metadata.height == 15
-        assert photo2.metadata.latitude == 42.0  # Unchanged
-        assert photo2.metadata.longitude == -100.0
-        assert photo2.metadata.depth == "10m"  # Unchanged
-        assert photo2.metadata.camera == "Nikon D850"
-        assert photo2.metadata.photographer == "Bob"  # Unchanged
-        assert photo2.metadata.water_quality == "Moderate"
-        assert photo2.metadata.strobes == "Off"  # Unchanged
-        assert photo2.metadata.framing == "Medium"
-        assert photo2.metadata.white_balance_card == "No"  # Unchanged
-        assert photo2.metadata.comments == "Updated comment"
+        assert photo2.metadata_value("date") == "2025-12-31T23:59:59"
+        assert photo2.metadata_value("partner") == "PartnerB"  # Unchanged
+        assert photo2.metadata_value("area") == "AreaY"
+        assert photo2.metadata_value("site") == "SiteY"  # Unchanged
+        assert photo2.metadata_value("season") == "Season2025"
+        assert photo2.metadata_value("transect") == "Transect10"  # Unchanged
+        assert photo2.metadata_value("height") == 15
+        assert photo2.metadata_value("latitude") == 42.0  # Unchanged
+        assert photo2.metadata_value("longitude") == -100.0
+        assert photo2.metadata_value("depth") == "10m"  # Unchanged
+        assert photo2.metadata_value("camera") == "Nikon D850"
+        assert photo2.metadata_value("photographer") == "Bob"  # Unchanged
+        assert photo2.metadata_value("water_quality") == "Moderate"
+        assert photo2.metadata_value("strobes") == "Off"  # Unchanged
+        assert photo2.metadata_value("framing") == "Medium"
+        assert photo2.metadata_value("white_balance_card") == "No"  # Unchanged
+        assert photo2.metadata_value("comments") == "Updated comment"
 
 
 def test_should_apply_checked_metadata_to_multiple_photos_when_second_selection_is_used(qtbot: QtBot) -> None:
@@ -388,7 +391,7 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_second_selection_
         # No current photo needed here
         photo1: QPhotoModel = _make_photo(
             metadata={
-                "date": datetime.fromisoformat("2024-06-01T12:00:00"),
+                "date": "2024-06-01T12:00:00",
                 "partner": "PartnerA",
                 "area": "Area1",
                 "site": "SiteX",
@@ -409,7 +412,7 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_second_selection_
         )
         photo2: QPhotoModel = _make_photo(
             metadata={
-                "date": datetime.fromisoformat("2026-01-02T01:23:45"),
+                "date": "2026-01-02T01:23:45",
                 "partner": "PartnerB",
                 "area": "Area2",
                 "site": "SiteY",
@@ -473,38 +476,38 @@ def test_should_apply_checked_metadata_to_multiple_photos_when_second_selection_
         # Apply changes
         qtbot.mouseClick(dlg.ui.btnApply, Qt.MouseButton.LeftButton)
 
-        assert photo1.metadata.date == datetime.fromisoformat("2024-06-01T12:00:00")  # Unchanged
-        assert photo1.metadata.partner == "PartnerX"
-        assert photo1.metadata.area == "Area1"  # Unchanged
-        assert photo1.metadata.site == "SiteZ"
-        assert photo1.metadata.season == "Season2024"  # Unchanged
-        assert photo1.metadata.transect == "Transect15"
-        assert photo1.metadata.height == 10  # Unchanged
-        assert photo1.metadata.latitude == 40.0
-        assert photo1.metadata.longitude == -120.0  # Unchanged
-        assert photo1.metadata.depth == "15m"
-        assert photo1.metadata.camera == "Canon EOS 5D"  # Unchanged
-        assert photo1.metadata.photographer == "Charlie"
-        assert photo1.metadata.water_quality == "Clear"  # Unchanged
-        assert photo1.metadata.strobes == "Auto"
-        assert photo1.metadata.framing == "Tight"  # Unchanged
-        assert photo1.metadata.white_balance_card == "Yes"
-        assert photo1.metadata.comments == "A sample comment"  # Unchanged
+        assert photo1.metadata_value("date") == "2024-06-01T12:00:00"  # Unchanged
+        assert photo1.metadata_value("partner") == "PartnerX"
+        assert photo1.metadata_value("area") == "Area1"  # Unchanged
+        assert photo1.metadata_value("site") == "SiteZ"
+        assert photo1.metadata_value("season") == "Season2024"  # Unchanged
+        assert photo1.metadata_value("transect") == "Transect15"
+        assert photo1.metadata_value("height") == 10  # Unchanged
+        assert photo1.metadata_value("latitude") == 40.0
+        assert photo1.metadata_value("longitude") == -120.0  # Unchanged
+        assert photo1.metadata_value("depth") == "15m"
+        assert photo1.metadata_value("camera") == "Canon EOS 5D"  # Unchanged
+        assert photo1.metadata_value("photographer") == "Charlie"
+        assert photo1.metadata_value("water_quality") == "Clear"  # Unchanged
+        assert photo1.metadata_value("strobes") == "Auto"
+        assert photo1.metadata_value("framing") == "Tight"  # Unchanged
+        assert photo1.metadata_value("white_balance_card") == "Yes"
+        assert photo1.metadata_value("comments") == "A sample comment"  # Unchanged
 
-        assert photo2.metadata.date == datetime.fromisoformat("2026-01-02T01:23:45")  # Unchanged
-        assert photo2.metadata.partner == "PartnerX"
-        assert photo2.metadata.area == "Area2"  # Unchanged
-        assert photo2.metadata.site == "SiteZ"
-        assert photo2.metadata.season == "Season2026"  # Unchanged
-        assert photo2.metadata.transect == "Transect15"
-        assert photo2.metadata.height == 20  # Unchanged
-        assert photo2.metadata.latitude == 40.0
-        assert photo2.metadata.longitude == -110.0  # Unchanged
-        assert photo2.metadata.depth == "15m"
-        assert photo2.metadata.camera == "Canon EOS 6D"  # Unchanged
-        assert photo2.metadata.photographer == "Charlie"
-        assert photo2.metadata.water_quality == "Murky"  # Unchanged
-        assert photo2.metadata.strobes == "Auto"
-        assert photo2.metadata.framing == "Wide"  # Unchanged
-        assert photo2.metadata.white_balance_card == "Yes"
-        assert photo2.metadata.comments == "Another comment"  # Unchanged
+        assert photo2.metadata_value("date") == "2026-01-02T01:23:45"  # Unchanged
+        assert photo2.metadata_value("partner") == "PartnerX"
+        assert photo2.metadata_value("area") == "Area2"  # Unchanged
+        assert photo2.metadata_value("site") == "SiteZ"
+        assert photo2.metadata_value("season") == "Season2026"  # Unchanged
+        assert photo2.metadata_value("transect") == "Transect15"
+        assert photo2.metadata_value("height") == 20  # Unchanged
+        assert photo2.metadata_value("latitude") == 40.0
+        assert photo2.metadata_value("longitude") == -110.0  # Unchanged
+        assert photo2.metadata_value("depth") == "15m"
+        assert photo2.metadata_value("camera") == "Canon EOS 6D"  # Unchanged
+        assert photo2.metadata_value("photographer") == "Charlie"
+        assert photo2.metadata_value("water_quality") == "Murky"  # Unchanged
+        assert photo2.metadata_value("strobes") == "Auto"
+        assert photo2.metadata_value("framing") == "Wide"  # Unchanged
+        assert photo2.metadata_value("white_balance_card") == "Yes"
+        assert photo2.metadata_value("comments") == "Another comment"  # Unchanged

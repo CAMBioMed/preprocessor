@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict, Field, model_validator
 
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.core.serialization.folder import Folder
 from preprocessor.core.serialization.metadata_csv_writer import MetadataCsvWriter
 from preprocessor.core.serialization.photo_container import PhotoContainer
@@ -31,6 +32,11 @@ class Project(PhotoContainer):
         description="The display name of the project.",
     )
 
+    labels: list[AnnotationLabel] = Field(
+        default_factory=list,
+        description="The ordered, flat collection of project-local annotation labels.",
+    )
+
     def to_json(self, project_dir: str | Path | None = None) -> str:
         """
         Serialize the project to JSON.
@@ -43,7 +49,6 @@ class Project(PhotoContainer):
         return self.model_dump_json(
             indent=2,
             context=_project_context(project_dir),
-            exclude_unset=True,
             exclude_defaults=True,
         )
 
@@ -122,7 +127,14 @@ class Project(PhotoContainer):
 
     @model_validator(mode="after")
     def validate_unique_identifiers(self) -> Self:
-        """Reject duplicate folder UUIDs and duplicate photo IDs."""
+        """Reject duplicate folder UUIDs, photo IDs, and project-local label UUIDs."""
+
+        label_ids: set[UUID] = set()
+        for label in self.labels:
+            if label.id in label_ids:
+                msg = f"duplicate label id: {label.id}"
+                raise ValueError(msg)
+            label_ids.add(label.id)
 
         folder_ids: set[UUID] = set()
         for folder in self.iter_folders():

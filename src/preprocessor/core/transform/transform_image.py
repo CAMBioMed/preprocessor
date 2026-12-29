@@ -1,12 +1,12 @@
 from pathlib import Path
 
 from preprocessor.core.message_reporter import NOOP_MESSAGE_REPORTER, MessageReporter
-from preprocessor.core.model import PhotoData
 from preprocessor.core.progress_reporter import (
     NOOP_PROGRESS_REPORTER,
     ProgressReporter,
     WeightedSubProgressReporter,
 )
+from preprocessor.core.serialization import Photo
 from preprocessor.core.transform.image_transform import (
     ImageTransform,
     ImageTransformWorkItem,
@@ -16,7 +16,7 @@ from preprocessor.core.types import ImageRGB
 
 def transform_image(
     input_path: Path,
-    params: PhotoData,
+    params: Photo,
     output_path: Path | None,
     transforms: list[ImageTransform],
     messages: MessageReporter = NOOP_MESSAGE_REPORTER,
@@ -38,7 +38,7 @@ def transform_image(
     """
 
     # Read the image
-    image_id = input_path.stem  # FIXME: This might not be unique
+    image_id = params.id
     img: ImageRGB
     try:
         img = ImageRGB.from_file(input_path)
@@ -52,8 +52,8 @@ def transform_image(
         return None
 
     item = ImageTransformWorkItem(
-        image_id=image_id,
-        image_path=input_path,
+        id=image_id,
+        image_path=params.image_path,
         image=img,
         params=params,
     )

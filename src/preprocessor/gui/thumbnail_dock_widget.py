@@ -116,7 +116,7 @@ class ThumbnailDockWidget(QDockWidget):
 
         # Show menu at the global position
         global_pos = self.ui.thumbnailListWidget.mapToGlobal(pos)
-        menu.exec(global_pos)  # type: ignore[ty:invalid-argument-type]
+        menu.exec(global_pos)
 
     def _handle_apply_parameters_to_selected_action(self, selected_photos: list[QPhotoModel]) -> None:
         """Emit signal to indicate user requested 'Apply to all' for the selected photos."""
@@ -173,5 +173,5 @@ class ThumbnailDockWidget(QDockWidget):
             for index in range(thumbnail_list.count())
         }
         for photo in photo_list:
-            thumbnail = thumbnail_cache.get_thumbnail(photo.original_filename, QSize(120, 120))
+            thumbnail = thumbnail_cache.get_thumbnail(photo.image_path, QSize(120, 120))
             items_by_photo[photo].setIcon(QIcon() if thumbnail is None else QIcon(thumbnail))

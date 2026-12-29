@@ -1,5 +1,6 @@
 """Project-file storage models and JSON filesystem helpers."""
 
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.core.serialization.crop_params import CropParams
 from preprocessor.core.serialization.folder import Folder
 from preprocessor.core.serialization.lens_correction_params import LensCorrectionParams
@@ -30,6 +31,7 @@ from preprocessor.core.serialization.ruler_params import RulerParams
 from preprocessor.core.serialization.types import LensVector, Matrix3x3
 
 __all__ = [
+    "AnnotationLabel",
     "CropParams",
     "Folder",
     "LensCorrectionParams",

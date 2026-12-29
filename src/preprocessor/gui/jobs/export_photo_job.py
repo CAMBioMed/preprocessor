@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from preprocessor.core.model import PhotoData
+from preprocessor.core.serialization import Photo
 from preprocessor.core.transform.lens_correct_transform import LensCorrectTransform
 from preprocessor.core.transform.perspective_crop_transform import (
     PerspectiveCropTransform,
@@ -10,12 +10,12 @@ from preprocessor.gui.jobs.qjobs import QJob
 
 
 class ExportPhotoJob(QJob):
-    photo: PhotoData
+    photo: Photo
     group_idx: int
     export_path: Path
 
-    def __init__(self, photo: PhotoData, group_idx: int, export_path: Path) -> None:
-        super().__init__(name=photo.original_filename.name)
+    def __init__(self, photo: Photo, group_idx: int, export_path: Path) -> None:
+        super().__init__(name=photo.image_path.name)
         self.photo = photo
         self.group_idx = group_idx
         self.export_path = export_path
@@ -27,7 +27,7 @@ class ExportPhotoJob(QJob):
         self.update_status(f"Exporting to {output_name}...")
 
         transform_image(
-            self.photo.original_filename,
+            self.photo.image_path,
             self.photo,
             output_path,
             transforms=[

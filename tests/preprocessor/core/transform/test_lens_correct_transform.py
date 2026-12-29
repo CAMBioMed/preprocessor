@@ -4,8 +4,7 @@ import numpy as np
 from _pytest.monkeypatch import MonkeyPatch
 
 from preprocessor.core.message_reporter import CollectingMessageReporter
-from preprocessor.core.model import PhotoData
-from preprocessor.core.serialization import LensCorrectionParams
+from preprocessor.core.serialization import LensCorrectionParams, Photo
 from preprocessor.core.transform.image_transform import ImageTransformWorkItem
 from preprocessor.core.transform.lens_correct_transform import LensCorrectTransform
 from preprocessor.core.types import ImageRGB
@@ -19,13 +18,11 @@ def test_should_skip_lens_correction_when_no_lens_correction_requested() -> None
     image = ImageRGB.from_rgb_array(arr)
     image_path = Path("/tmp/img1.jpg")  # noqa: S108
     image_id = "img1"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        lens_correction=LensCorrectionParams(enabled=False),
+    params = Photo(
+        id=image_id, image_path=image_path, width=w, height=h, metadata={}, params=[LensCorrectionParams(enabled=False)]
     )
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,
@@ -40,6 +37,23 @@ def test_should_skip_lens_correction_when_no_lens_correction_requested() -> None
     # Should return the same work item and add an info message indicating skip
     assert out is item
     assert any(m.code == "no_lens_correction_requested" for m in messages.messages)
+
+
+def test_should_skip_when_lens_parameter_is_missing() -> None:
+    """Should skip lens correction when lens parameters are absent."""
+    # Arrange
+    image_path = Path("/tmp/img-missing.jpg")  # noqa: S108
+    params = Photo(id="missing", image_path=image_path, width=10, height=10, metadata={})
+    image = ImageRGB.from_rgb_array(np.zeros((10, 10, 3), dtype=np.uint8))
+    item = ImageTransformWorkItem(id=params.id, image_path=params.image_path, image=image, params=params)
+    messages = CollectingMessageReporter()
+
+    # Act
+    result = LensCorrectTransform()(item, messages=messages)
+
+    # Assert
+    assert result is item
+    assert any(message.code == "no_lens_correction_requested" for message in messages.messages)
 
 
 def test_should_return_transformed_image_when_lens_correction_requested() -> None:
@@ -57,13 +71,9 @@ def test_should_return_transformed_image_when_lens_correction_requested() -> Non
         camera_matrix=None,
         coefficients=[0.0, 0.0, 0.0, 0.0],
     )
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        lens_correction=lens_params,
-    )
+    params = Photo(id=image_id, image_path=image_path, width=w, height=h, metadata={}, params=[lens_params])
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,
@@ -95,13 +105,9 @@ def test_should_return_original_and_error_when_cv2_raises(monkeypatch: MonkeyPat
         camera_matrix=None,
         coefficients=[0.0, 0.0, 0.0, 0.0],
     )
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        lens_correction=lens_params,
-    )
+    params = Photo(id=image_id, image_path=image_path, width=w, height=h, metadata={}, params=[lens_params])
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,

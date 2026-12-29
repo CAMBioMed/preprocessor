@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt, field_serializer, field_validator
 
 from preprocessor.core.serialization.crop_params import CropParams
 from preprocessor.core.serialization.lens_correction_params import LensCorrectionParams
@@ -52,6 +52,11 @@ class Photo(BaseModel, validate_assignment=True):
         description="The processing parameters associated with the photo.",
         default_factory=list,
     )
+
+    @field_serializer("params")
+    def serialize_params(self, params: list[PhotoParam]) -> list[dict[str, JsonValue]]:
+        """Preserve parameter-specific fields even when their values equal defaults."""
+        return [param.model_dump(mode="json") for param in params]
 
     @field_validator("id")
     @classmethod

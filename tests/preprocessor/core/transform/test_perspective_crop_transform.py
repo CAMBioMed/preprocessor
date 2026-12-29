@@ -13,8 +13,7 @@ from preprocessor.core.message_reporter import (
 # Make local package importable when running tests from repository root
 sys.path.insert(0, "src")
 
-from preprocessor.core.model import PhotoData
-from preprocessor.core.serialization import CropParams
+from preprocessor.core.serialization import CropParams, Photo
 from preprocessor.core.transform.image_transform import ImageTransformWorkItem
 from preprocessor.core.transform.perspective_crop_transform import (
     PerspectiveCropTransform,
@@ -46,17 +45,22 @@ def test_should_crop_successfully_when_crop_is_requested() -> None:
     bl = (10.0, 90.0)
     br = (90.0, 90.0)
     quadrat = (tl, tr, bl, br)
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        crop=CropParams(
-            enabled=True,
-            quadrat=quadrat,
-        ),
+    params = Photo(
+        id=image_id,
+        image_path=image_path,
+        width=100,
+        height=100,
+        metadata={},
+        params=[
+            CropParams(
+                enabled=True,
+                quadrat=quadrat,
+            )
+        ],
     )
 
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,
@@ -87,13 +91,11 @@ def test_should_skip_perspective_crop_when_no_crop_requested() -> None:
     image = ImageRGB.from_rgb_array(img)
     image_path = Path("/tmp/img.jpg")  # noqa: S108
     image_id = "id"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        crop=CropParams(enabled=False),
+    params = Photo(
+        id=image_id, image_path=image_path, width=10, height=10, metadata={}, params=[CropParams(enabled=False)]
     )
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,
@@ -112,6 +114,23 @@ def test_should_skip_perspective_crop_when_no_crop_requested() -> None:
     assert msg.step == transform.name
 
 
+def test_should_skip_when_crop_parameter_is_missing() -> None:
+    """Should skip perspective crop when crop parameters are absent."""
+    # Arrange
+    image_path = Path("/tmp/img-missing.jpg")  # noqa: S108
+    params = Photo(id="missing", image_path=image_path, width=10, height=10, metadata={})
+    image = ImageRGB.from_rgb_array(np.zeros((10, 10, 3), dtype=np.uint8))
+    item = ImageTransformWorkItem(id=params.id, image_path=params.image_path, image=image, params=params)
+    messages = CollectingMessageReporter()
+
+    # Act
+    result = PerspectiveCropTransform()(item, messages=messages)
+
+    # Assert
+    assert result is item
+    assert _find_message(messages.messages, "no_crop_requested") is not None
+
+
 def test_should_warn_and_skip_when_crop_has_no_corners() -> None:
     """Should warn and skip when crop has no corners."""
     # Arrange
@@ -119,16 +138,21 @@ def test_should_warn_and_skip_when_crop_has_no_corners() -> None:
     image = ImageRGB.from_rgb_array(img)
     image_path = Path("/tmp/img2.jpg")  # noqa: S108
     image_id = "id2"
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        crop=CropParams(
-            enabled=True,
-            quadrat=(),
-        ),
+    params = Photo(
+        id=image_id,
+        image_path=image_path,
+        width=10,
+        height=10,
+        metadata={},
+        params=[
+            CropParams(
+                enabled=True,
+                quadrat=(),
+            )
+        ],
     )
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,
@@ -156,16 +180,21 @@ def test_should_warn_and_skip_when_corners_are_invalid() -> None:
     image_id = "id3"
     # Create a non-convex quadrat to make the geometry invalid.
     bad_quadrat = ((0.0, 0.0), (2.0, 0.0), (1.0, 1.0), (0.0, 2.0))
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        crop=CropParams(
-            enabled=True,
-            quadrat=bad_quadrat,
-        ),
+    params = Photo(
+        id=image_id,
+        image_path=image_path,
+        width=10,
+        height=10,
+        metadata={},
+        params=[
+            CropParams(
+                enabled=True,
+                quadrat=bad_quadrat,
+            )
+        ],
     )
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,
@@ -199,16 +228,21 @@ def test_should_log_error_and_return_original_when_exception_is_raised(monkeypat
     bl = (5.0, 45.0)
     br = (45.0, 45.0)
     quadrat = (tl, tr, bl, br)
-    params = PhotoData(
-        image_id=image_id,
-        original_filename=image_path,
-        crop=CropParams(
-            enabled=True,
-            quadrat=quadrat,
-        ),
+    params = Photo(
+        id=image_id,
+        image_path=image_path,
+        width=100,
+        height=100,
+        metadata={},
+        params=[
+            CropParams(
+                enabled=True,
+                quadrat=quadrat,
+            )
+        ],
     )
     item = ImageTransformWorkItem(
-        image_id=image_id,
+        id=image_id,
         image_path=image_path,
         image=image,
         params=params,

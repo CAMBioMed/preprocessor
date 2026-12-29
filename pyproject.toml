@@ -15,22 +15,22 @@ maintainers = [
 requires-python = ">=3.12"
 
 dependencies = [
-  "click>=8.3.1",
+  "click>=8.5.1",
   "exifread>=3.5.1",
-  "numpy<2.3.0",  # For NumPy version that works with OpenCV
-  "opencv-contrib-python-headless==4.12.0.88",  # For OpenCV version that works on MacOS
-  "pillow>=12.1.1",
-  "pydantic>=2.12.5",
-  "PySide6-Essentials>=6.10.2",
+  "numpy>=2.2.6,<2.3.0",  # OpenCV 4.12 requires NumPy <2.3.
+  "opencv-contrib-python-headless==4.12.0.88",  # Last release with Intel macOS 13 wheels.
+  "pillow>=13.0.0",
+  "pydantic>=2.14.4",
+  "PySide6-Essentials>=6.11.3,<6.12",  # Qt 6.12 requires macOS 14.
   "qimage2ndarray>=1.10.0",
-  "scikit-learn>=1.8.0",
+  "scikit-learn>=1.10.0",
 ]
 
 [project.optional-dependencies]
 torch = [
   # Not MacOS Intel compatible:
-  "torch>=2.14; sys_platform == 'linux'",
-  "torchvision>=0.29; sys_platform == 'linux'",
+  "torch>=2.16.0; sys_platform == 'linux'",
+  "torchvision>=0.29.2; sys_platform == 'linux'",
 ]
 
 
@@ -39,21 +39,21 @@ torch = [
 # Please update both lists when adding/removing dependencies, until UV is supported by Briefcase.
 # Test dependencies
 test = [
-  "pytest>=9.0.2",
-  "pytest-cov>=7.0.0",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
   "pytest-qt>=4.5.0",
 ]
 dev = [
   # Build dependencies
-  "hatch>=1.16.5",
-  "hatchling>=1.29.0",
+  "hatch>=1.18.2",
+  "hatchling>=1.33.0",
   # Development dependencies
-  "briefcase>=0.4.6",
-  "mypy>=1.19.1",
-  "ruff>=0.15.20",
-  "tox-uv>=1.37.0",
-  "tox>=4.65.4",
-  "ty>=0.0.43",
+  "briefcase>=0.4.8",
+  "mypy>=2.5.0",
+  "ruff>=0.17.8",
+  "tox-uv>=1.40.1",
+  "tox>=4.71.1",
+  "ty>=1.5.0",
 ]
 
 
@@ -96,7 +96,7 @@ Changelog = "https://github.com/CAMBioMed/preprocessor/blob/main/CHANGELOG.md"
 ################
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
@@ -216,7 +216,7 @@ python-version = "3.12"
 # Keep correctness failures fatal.
 invalid-argument-type = "error"
 invalid-assignment = "error"
-invalid-return-type = "error"
+invalid-explicit-return = "error"
 possibly-missing-attribute = "error"
 possibly-unresolved-reference = "error"
 
@@ -229,79 +229,6 @@ include = ["src/preprocessor/gui/designer/ui_*.py"]
 
 [tool.ty.overrides.rules]
 all = "ignore"
-
-
-#############################
-# Ruff Linting & Formatting #
-#############################
-
-[tool.ruff]
-line-length = 120
-extend-exclude = [
-  "ui_*.py",
-]
-
-[tool.ruff.format]
-docstring-code-format = true
-
-[tool.ruff.lint]
-select = [
-  "E4",
-  "E7",
-  "E9",
-  "F",
-]
-extend-select = [
-  "ANN",
-  "ARG",
-  "B",
-  "C4",
-  "D2",
-  "D3",
-  "D4",
-  "E501",
-  "EM",
-  "G",
-  "I",
-  "ICN",
-  "INP",
-  "ISC",
-  "PIE",
-  "PLC",
-  "PLE",
-  "PLW",
-  "PT",
-  "RET",
-  "RUF",
-  "S",
-  "SIM",
-  "UP",
-]
-ignore = [
-  "D202",
-  "D205",
-  "D401",
-  "S101",
-]
-pydocstyle.convention = "pep257"
-
-[tool.ruff.lint.per-file-ignores]
-# Tests can ignore a few extra rules
-"tests/**" = [
-  "ANN001",
-  "ANN201",
-  "ANN202",
-  "ARG001",
-  "ARG002",
-  "ARG004",
-  "ARG005",
-  "EM",
-  "INP001",
-  "PLC0415",
-]
-
-[tool.ruff.lint.flake8-annotations]
-allow-star-arg-any = true
 
 
 ###########
@@ -326,6 +253,7 @@ files = [
     "src/preprocessor/gui/designer/hsv_threshold.ui",
     "src/preprocessor/gui/designer/launch_dialog.ui",
     "src/preprocessor/gui/designer/main_window.ui",
+    "src/preprocessor/gui/designer/message_dialog.ui",
     "src/preprocessor/gui/designer/metadata_dialog.ui",
     "src/preprocessor/gui/designer/progress_dialog.ui",
     "src/preprocessor/gui/designer/project_settings_dialog.ui",
@@ -363,8 +291,8 @@ requires = [
 # See also: https://github.com/beeware/briefcase/issues/1235
 test_requires = [
   # Test dependencies
-  "pytest>=9.0.2",
-  "pytest-cov>=7.0.0",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
   "pytest-qt>=4.5.0",
 ]
 

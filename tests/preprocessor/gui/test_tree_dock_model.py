@@ -7,13 +7,13 @@ from PySide6.QtGui import QIcon, QStandardItemModel
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
 
-from preprocessor.core.model import PhotoData
+from preprocessor.core.serialization import Photo
 from preprocessor.gui.model import QPhotoModel
 from preprocessor.gui.tree_dock_model import TreeDockModel
 
 
-def _photo(path: Path, image_id: str) -> QPhotoModel:
-    return QPhotoModel(PhotoData(image_id=image_id, original_filename=path.resolve()))
+def _photo(path: Path, photo_id: str) -> QPhotoModel:
+    return QPhotoModel(Photo(id=photo_id, image_path=path.resolve(), width=100, height=100, metadata={}))
 
 
 def test_should_build_required_hierarchy_with_roles_when_photos_are_provided(tmp_path: Path) -> None:
@@ -246,7 +246,7 @@ def test_should_reject_photo_when_it_is_outside_project_directory(tmp_path: Path
     # Act / Assert
     with pytest.raises(
         ValueError,
-        match=rf"^photo path is outside project directory: {re.escape(str(outside_photo.original_filename))}$",
+        match=rf"^photo path is outside project directory: {re.escape(str(outside_photo.image_path))}$",
     ):
         model.set_photos([outside_photo], project_directory=project_directory)
 
