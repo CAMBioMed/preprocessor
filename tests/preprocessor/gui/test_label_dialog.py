@@ -8,8 +8,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog
 from pytestqt.qtbot import QtBot
 
-from preprocessor.core.model import ProjectData
 from preprocessor.core.serialization.annotation_label import AnnotationLabel
+from preprocessor.core.serialization.project import Project
 from preprocessor.gui.label_dialog import LabelDialog
 from preprocessor.gui.model import QProjectModel
 
@@ -17,12 +17,17 @@ from preprocessor.gui.model import QProjectModel
 def _project() -> QProjectModel:
     """Return a clean project with nonadjacent conflicts and legacy padded values."""
     return QProjectModel(
-        ProjectData(
+        Project(
+            id=UUID(int=100),
+            name="Project",
+            metadata={},
+            photos=[],
+            folders=[],
             labels=[
                 AnnotationLabel(id=UUID(int=1), name="Original", coralnet_id=7, coralnet_short_code="Own"),
                 AnnotationLabel(id=UUID(int=2), name="Middle", coralnet_short_code="   "),
                 AnnotationLabel(id=UUID(int=3), name="Other", coralnet_id=0, coralnet_short_code="  Ac  "),
-            ]
+            ],
         )
     )
 
@@ -84,7 +89,16 @@ def test_should_retry_uuid_when_generated_identifier_already_exists(qtbot: QtBot
 def test_should_stay_clean_when_edit_with_absent_identifiers_is_applied(qtbot: QtBot) -> None:
     """Should stay clean when edit with absent identifiers is applied."""
     # Arrange
-    project = QProjectModel(ProjectData(labels=[AnnotationLabel(id=UUID(int=1), name="Coral")]))
+    project = QProjectModel(
+        Project(
+            id=UUID(int=100),
+            name="Project",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[AnnotationLabel(id=UUID(int=1), name="Coral")],
+        )
+    )
     target = project.labels[0]
     dialog = LabelDialog(project, target)
     _show(qtbot, dialog)

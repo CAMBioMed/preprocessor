@@ -227,7 +227,14 @@ def test_should_target_only_active_project_when_toolbar_is_used_after_switch(
     project_a.labels[0].mark_clean()
     project_a.mark_clean()
     project_b = QProjectModel(
-        ProjectData(labels=[] if empty else [AnnotationLabel(id=project_a.labels[0].id, name="New")])
+        Project(
+            id=UUID(int=101),
+            name="Project B",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[] if empty else [AnnotationLabel(id=project_a.labels[0].id, name="New")],
+        )
     )
     window = MainWindow(state)
     qtbot.addWidget(window)
