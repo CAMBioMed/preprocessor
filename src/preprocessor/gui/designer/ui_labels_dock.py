@@ -42,7 +42,7 @@ class Ui_LabelsDock(object):
         self.toolbar.setMovable(False)
         self.toolbar.setFloatable(False)
         self.toolbar.setOrientation(Qt.Horizontal)
-        self.toolbar.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.toolbar.setToolButtonStyle(Qt.ToolButtonIconOnly)
 
         self.gridLayout.addWidget(self.toolbar, 0, 0, 1, 1)
 

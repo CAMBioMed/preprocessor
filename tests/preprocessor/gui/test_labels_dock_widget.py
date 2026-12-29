@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QContextMenuEvent
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QMenu
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QMenu, QToolButton
 from pytestqt.qtbot import QtBot
 
 from preprocessor.core.serialization.annotation_label import AnnotationLabel
@@ -100,9 +100,13 @@ def test_should_emit_selected_wrapper_when_toolbar_buttons_are_clicked(qtbot: Qt
     add = ui.toolbar.widgetForAction(ui.addLabelAction)
     edit = ui.toolbar.widgetForAction(ui.editLabelAction)
     remove = ui.toolbar.widgetForAction(ui.removeLabelAction)
-    assert add is not None
-    assert edit is not None
-    assert remove is not None
+    assert isinstance(add, QToolButton)
+    assert isinstance(edit, QToolButton)
+    assert isinstance(remove, QToolButton)
+    for button, text in ((add, "Add"), (edit, "Edit"), (remove, "Remove")):
+        assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+        assert not button.icon().isNull()
+        assert button.toolTip() == text
     added: list[bool] = []
     edited: list[QAnnotationLabelModel] = []
     removed: list[QAnnotationLabelModel] = []

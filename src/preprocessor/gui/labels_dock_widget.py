@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QDockWidget, QMenu, QTreeWidgetItem, QWidget
 
 from preprocessor.gui.designer.ui_labels_dock import Ui_LabelsDock
 from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
+from preprocessor.gui.utils import icon_from_resource
 
 
 class LabelsDockWidget(QDockWidget):
@@ -27,6 +28,7 @@ class LabelsDockWidget(QDockWidget):
         super().__init__(parent)
         self.ui = Ui_LabelsDock()
         self.ui.setupUi(self)
+        self._setup_icons()
         self.ui.addLabelAction.triggered.connect(self._add_label)
         self.ui.editLabelAction.triggered.connect(self._edit_selected_label)
         self.ui.removeLabelAction.triggered.connect(self._remove_selected_label)
@@ -35,6 +37,12 @@ class LabelsDockWidget(QDockWidget):
         self._context_menu.addActions([self.ui.editLabelAction, self.ui.removeLabelAction])
         self.ui.treeLabels.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.ui.treeLabels.customContextMenuRequested.connect(self._handle_context_menu)
+
+    def _setup_icons(self) -> None:
+        """Use bundled tag icons for the shared label actions."""
+        self.ui.addLabelAction.setIcon(icon_from_resource("icons/fuguex2/tag--plus.png"))
+        self.ui.editLabelAction.setIcon(icon_from_resource("icons/fuguex2/tag--pencil.png"))
+        self.ui.removeLabelAction.setIcon(icon_from_resource("icons/fuguex2/tag--minus.png"))
 
     def _handle_context_menu(self, pos: QPoint) -> None:
         """Select the clicked label and offer the toolbar's Edit and Remove actions."""
