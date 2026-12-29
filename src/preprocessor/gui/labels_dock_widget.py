@@ -2,15 +2,15 @@
 
 from collections.abc import Iterable
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDockWidget, QTreeWidgetItem, QWidget
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtWidgets import QDockWidget, QMenu, QTreeWidgetItem, QWidget
 
 from preprocessor.gui.designer.ui_labels_dock import Ui_LabelsDock
 from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 
 
 class LabelsDockWidget(QDockWidget):
-    """Display literal label names in order and request edits through toolbar intents."""
+    """Display literal label names in order and request edits through shared actions."""
 
     on_add_label_action: Signal = Signal()
     """Request creation of a label in the active project."""
@@ -31,6 +31,19 @@ class LabelsDockWidget(QDockWidget):
         self.ui.editLabelAction.triggered.connect(self._edit_selected_label)
         self.ui.removeLabelAction.triggered.connect(self._remove_selected_label)
         self.ui.treeLabels.itemSelectionChanged.connect(self._update_actions)
+        self._context_menu = QMenu(self)
+        self._context_menu.addActions([self.ui.editLabelAction, self.ui.removeLabelAction])
+        self.ui.treeLabels.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.ui.treeLabels.customContextMenuRequested.connect(self._handle_context_menu)
+
+    def _handle_context_menu(self, pos: QPoint) -> None:
+        """Select the clicked label and offer the toolbar's Edit and Remove actions."""
+        tree = self.ui.treeLabels
+        item = tree.itemAt(pos)
+        if item is None:
+            return
+        tree.setCurrentItem(item)
+        self._context_menu.exec(tree.viewport().mapToGlobal(pos))
 
     def set_labels(self, labels: Iterable[QAnnotationLabelModel]) -> None:
         """Consume labels once, retaining selection only for the identical wrapper."""

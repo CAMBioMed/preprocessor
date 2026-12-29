@@ -2,13 +2,51 @@
 
 from uuid import UUID
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QAbstractItemView
+import pytest
+from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtGui import QContextMenuEvent
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QMenu
 from pytestqt.qtbot import QtBot
 
 from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.gui.labels_dock_widget import LabelsDockWidget
 from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
+
+
+def _request_context_menu(qtbot: QtBot, dock: LabelsDockWidget, pos: QPoint, action_index: int | None) -> list[str]:
+    """Send a mouse context-menu event and safely click or dismiss the actual popup."""
+    texts: list[str] = []
+    errors: list[Exception] = []
+
+    def interact() -> None:
+        menu = QApplication.activePopupWidget()
+        if not isinstance(menu, QMenu):
+            return
+        try:
+            actions = menu.actions()
+            texts.extend(action.text() for action in actions)
+            if action_index is not None:
+                qtbot.mouseClick(
+                    menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(actions[action_index]).center()
+                )
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            menu.close()
+
+    timer = QTimer(dock)
+    timer.setSingleShot(True)
+    timer.timeout.connect(interact)
+    timer.start(0)
+    viewport = dock.ui.treeLabels.viewport()
+    event = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, pos, viewport.mapToGlobal(pos))
+    try:
+        QApplication.sendEvent(viewport, event)
+    finally:
+        timer.stop()
+    if errors:
+        raise errors[0]
+    return texts
 
 
 def test_should_preserve_literal_flat_names_when_labels_are_displayed(qtbot: QtBot) -> None:
@@ -133,3 +171,69 @@ def test_should_retain_only_identical_selection_when_labels_are_rebuilt(qtbot: Q
     assert not dock.ui.editLabelAction.isEnabled()
     dock.set_labels([])
     assert not dock.ui.removeLabelAction.isEnabled()
+
+
+@pytest.mark.parametrize("action_index", [0, 1, None])
+@pytest.mark.parametrize("initial_selection", [None, 0, 1])
+def test_should_target_right_clicked_label_when_context_menu_is_used(
+    qtbot: QtBot, action_index: int | None, initial_selection: int | None
+) -> None:
+    """Should target right clicked label when context menu is used."""
+    # Arrange: duplicate names must still resolve to the clicked wrapper
+    labels = [QAnnotationLabelModel(AnnotationLabel(id=UUID(int=i), name="Same")) for i in range(2)]
+    dock = LabelsDockWidget()
+    qtbot.addWidget(dock)
+    dock.set_labels(labels)
+    dock.resize(260, 350)
+    dock.show()
+    qtbot.waitExposed(dock)
+    tree = dock.ui.treeLabels
+    first = tree.topLevelItem(0)
+    second = tree.topLevelItem(1)
+    assert first is not None
+    assert second is not None
+    if initial_selection is not None:
+        tree.setCurrentItem(first if initial_selection == 0 else second)
+    intents: list[tuple[str, QAnnotationLabelModel]] = []
+    dock.on_edit_label_action.connect(lambda label: intents.append(("Edit", label)))
+    dock.on_remove_label_action.connect(lambda label: intents.append(("Remove", label)))
+    # Act: open the real popup on the other row, then click an action or dismiss it
+    texts = _request_context_menu(qtbot, dock, tree.visualItemRect(second).center(), action_index)
+    # Assert
+    assert texts == ["Edit", "Remove"]
+    assert tree.selectedItems() == [second]
+    assert intents == ([] if action_index is None else [(texts[action_index], labels[1])])
+    assert dock.ui.editLabelAction.isEnabled()
+    assert dock.ui.removeLabelAction.isEnabled()
+    assert all(not label.dirty for label in labels)
+
+
+@pytest.mark.parametrize(("has_labels", "selected"), [(False, False), (True, False), (True, True)])
+def test_should_offer_no_label_actions_when_context_menu_is_requested_on_empty_space(
+    qtbot: QtBot, has_labels: bool, selected: bool
+) -> None:
+    """Should offer no label actions when context menu is requested on empty space."""
+    # Arrange
+    dock = LabelsDockWidget()
+    qtbot.addWidget(dock)
+    labels = [QAnnotationLabelModel(AnnotationLabel(id=UUID(int=1), name="Coral"))] if has_labels else []
+    dock.set_labels(labels)
+    dock.resize(260, 350)
+    dock.show()
+    qtbot.waitExposed(dock)
+    tree = dock.ui.treeLabels
+    if selected:
+        item = tree.topLevelItem(0)
+        assert item is not None
+        tree.setCurrentItem(item)
+    previous_selection = tree.selectedItems()
+    pos = QPoint(10, tree.viewport().height() - 10)
+    assert tree.itemAt(pos) is None
+    # Act
+    texts = _request_context_menu(qtbot, dock, pos, None)
+    # Assert
+    assert texts == []
+    assert tree.selectedItems() == previous_selection
+    assert dock.ui.editLabelAction.isEnabled() == selected
+    assert dock.ui.removeLabelAction.isEnabled() == selected
+    assert all(not label.dirty for label in labels)
