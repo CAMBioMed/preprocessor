@@ -53,7 +53,7 @@ class Ui_LabelsDock(object):
         self.treeLabels.setDragEnabled(False)
         self.treeLabels.setDragDropMode(QAbstractItemView.NoDragDrop)
         self.treeLabels.setSortingEnabled(False)
-        self.treeLabels.setHeaderHidden(True)
+        self.treeLabels.setHeaderHidden(False)
 
         self.gridLayout.addWidget(self.treeLabels, 1, 0, 1, 1)
 
@@ -75,6 +75,8 @@ class Ui_LabelsDock(object):
         self.editLabelAction.setText(QCoreApplication.translate("LabelsDock", u"Edit", None))
         self.removeLabelAction.setText(QCoreApplication.translate("LabelsDock", u"Remove", None))
         ___qtreewidgetitem = self.treeLabels.headerItem()
+        ___qtreewidgetitem.setText(2, QCoreApplication.translate("LabelsDock", u"CoralNet ID", None))
+        ___qtreewidgetitem.setText(1, QCoreApplication.translate("LabelsDock", u"CoralNet Short Code", None))
         ___qtreewidgetitem.setText(0, QCoreApplication.translate("LabelsDock", u"Label", None))
     # retranslateUi
 

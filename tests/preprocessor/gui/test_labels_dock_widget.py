@@ -11,6 +11,7 @@ from pytestqt.qtbot import QtBot
 from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.gui.labels_dock_widget import LabelsDockWidget
 from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
+from preprocessor.gui.model._q_project_model import QProjectModel
 
 
 def _request_context_menu(qtbot: QtBot, dock: LabelsDockWidget, pos: QPoint, action_index: int | None) -> list[str]:
@@ -61,8 +62,8 @@ def test_should_preserve_literal_flat_names_when_labels_are_displayed(qtbot: QtB
     dock.set_labels(iter(labels))
     # Assert
     assert tree.topLevelItemCount() == len(names)
-    assert tree.columnCount() == 1
-    assert tree.isHeaderHidden()
+    assert tree.columnCount() == 3
+    assert not tree.isHeaderHidden()
     assert tree.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
     assert tree.dragDropMode() == QAbstractItemView.DragDropMode.NoDragDrop
     assert tree.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
@@ -85,6 +86,84 @@ def test_should_preserve_literal_flat_names_when_labels_are_displayed(qtbot: QtB
     dock.set_labels([])
     assert tree.topLevelItemCount() == 0
     assert all(not label.dirty for label in labels)
+
+
+def test_should_show_sorted_columns_when_labels_have_codes_and_optional_ids(qtbot: QtBot) -> None:
+    """Should show sorted columns when labels have codes and optional IDs."""
+    # Arrange: source order is deliberately different from the display order.
+    values: list[tuple[str, str | None, int | None]] = [
+        ("Unknown", None, None),
+        ("Ten", None, 10),
+        ("Bee", "b", 7),
+        ("Two", "", 2),
+        ("Ay", " A ", 99),
+        ("Negative", None, -3),
+        ("Zero", "   ", 0),
+        ("Tie", "a", None),
+        ("Two tie", None, 2),
+    ]
+    project = QProjectModel()
+    labels = [
+        QAnnotationLabelModel(
+            AnnotationLabel(id=UUID(int=i), name=name, coralnet_short_code=code, coralnet_id=identifier)
+        )
+        for i, (name, code, identifier) in enumerate(values)
+    ]
+    project.labels[:] = labels
+    project.mark_clean()
+    dock = LabelsDockWidget()
+    qtbot.addWidget(dock)
+    dock.resize(640, 400)
+    dock.show()
+    qtbot.waitExposed(dock)
+    tree = dock.ui.treeLabels
+    # Act: consume a one-pass iterable without changing stored order.
+    with qtbot.assertNotEmitted(project.on_labels_changed):
+        dock.set_labels(iter(project.labels))
+    # Assert: code comparison ignores case/outer spaces; missing codes use numeric IDs.
+    assert not tree.isHeaderHidden()
+    assert [tree.headerItem().text(column) for column in range(3)] == ["Label", "CoralNet Short Code", "CoralNet ID"]
+    expected_order = [4, 7, 2, 5, 6, 3, 8, 1, 0]
+    for row, index in enumerate(expected_order):
+        item = tree.topLevelItem(row)
+        assert item is not None
+        name, code, identifier = values[index]
+        assert [item.text(column) for column in range(3)] == [
+            name,
+            code or "",
+            "" if identifier is None else str(identifier),
+        ]
+        assert item.data(0, Qt.ItemDataRole.UserRole) is labels[index]
+    for column in range(3):
+        assert not tree.isColumnHidden(column)
+        assert tree.columnWidth(column) > 0
+        assert tree.columnViewportPosition(column) + tree.columnWidth(column) <= tree.viewport().width()
+    assert list(project.labels) == labels
+    assert not project.dirty
+    assert all(not label.dirty for label in labels)
+    # Act: select through the code column, then move the same wrapper by changing its code.
+    selected = tree.topLevelItem(2)
+    assert selected is not None
+    pos = QPoint(tree.columnViewportPosition(1) + tree.columnWidth(1) // 2, tree.visualItemRect(selected).center().y())
+    qtbot.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    labels[2].coralnet_short_code = "0"
+    dock.set_labels(iter(project.labels))
+    # Assert: selection follows the wrapper, not its old row.
+    assert tree.selectedItems() == [tree.topLevelItem(0)]
+    assert tree.selectedItems()[0].data(0, Qt.ItemDataRole.UserRole) is labels[2]
+    assert tree.selectedItems()[0].text(1) == "0"
+    # Act: removing its code moves it into the numeric-ID group.
+    labels[2].coralnet_short_code = None
+    labels[2].coralnet_id = -5
+    dock.set_labels(iter(project.labels))
+    # Assert
+    assert tree.selectedItems() == [tree.topLevelItem(2)]
+    assert tree.selectedItems()[0].data(0, Qt.ItemDataRole.UserRole) is labels[2]
+    assert tree.selectedItems()[0].text(1) == ""
+    assert tree.selectedItems()[0].text(2) == "-5"
+    assert list(project.labels) == labels
+    assert dock.ui.editLabelAction.isEnabled()
+    assert dock.ui.removeLabelAction.isEnabled()
 
 
 @pytest.mark.parametrize(

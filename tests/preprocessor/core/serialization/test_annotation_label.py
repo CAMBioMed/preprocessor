@@ -88,7 +88,7 @@ def test_should_choose_first_present_value_when_display_name_is_requested(
     label = AnnotationLabel(id=LABEL_ID, name=name, coralnet_short_code=code, coralnet_id=identifier)
 
     # Act
-    result = label.displayName()
+    result = label.display_name()
 
     # Assert
     assert result == expected
@@ -104,7 +104,7 @@ def test_should_round_trip_unnamed_label_when_name_is_omitted() -> None:
 
     # Assert
     assert restored.name is None
-    assert restored.displayName() == str(LABEL_ID)
+    assert restored.display_name() == str(LABEL_ID)
 
 
 def test_should_reject_invalid_assignment_when_scalar_is_changed() -> None:

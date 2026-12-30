@@ -134,7 +134,7 @@ def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtb
     assert added_id not in {x.id for x in original}
     assert added.coralnet_id == 42
     assert added.coralnet_short_code == "Ac"
-    assert _label_texts(window) == ["Coral", "Algae", "Coral"]
+    assert _label_texts(window) == ["Coral", "Coral", "Algae"]
     assert project.dirty
     assert "*" in window.windowTitle()
     assert not ui.editLabelAction.isEnabled()
@@ -154,7 +154,7 @@ def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtb
     # Act / Assert: failed Add must not mutate the clean project
     _use_label_dialog(qtbot, window, "addLabelAction", conflict)
     assert not project.dirty
-    assert _label_texts(window) == ["Coral", "Algae", "Coral"]
+    assert _label_texts(window) == ["Coral", "Coral", "Algae"]
 
     def edit(dialog: LabelDialog) -> None:
         assert dialog.windowTitle() == "Edit label"
@@ -164,8 +164,8 @@ def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtb
         qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
         assert not dialog.isVisible()
 
-    # Act: target the second Coral, not its identically named predecessor
-    _select_label(qtbot, window, 2)
+    # Act: target the coded Coral, not its identically named predecessor
+    _select_label(qtbot, window, 0)
     _use_label_dialog(qtbot, window, "editLabelAction", edit)
     # Assert
     assert project.labels[2] is added
@@ -173,7 +173,7 @@ def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtb
     assert added.coralnet_id is None
     assert added.coralnet_short_code == "Ac"
     assert original[0].name == "Coral"
-    assert _label_texts(window) == ["Coral", "Algae", "Branch"]
+    assert _label_texts(window) == ["Branch", "Coral", "Algae"]
     selected = ui.treeLabels.selectedItems()
     assert len(selected) == 1
     assert selected[0].data(0, Qt.ItemDataRole.UserRole) is added
@@ -270,9 +270,8 @@ def test_should_target_only_active_project_when_toolbar_is_used_after_switch(
     _use_label_dialog(qtbot, window, "addLabelAction", add)
     # Assert
     added = project_b.labels[-1]
-    expected = ["Active"] if empty else ["New", "Active"]
-    assert _label_texts(window) == expected
-    assert [x.name for x in project_b.labels] == expected
+    assert _label_texts(window) == (["Active"] if empty else ["Active", "New"])
+    assert [x.name for x in project_b.labels] == (["Active"] if empty else ["New", "Active"])
     assert project_b.dirty
     assert not project_a.dirty
 
@@ -282,12 +281,12 @@ def test_should_target_only_active_project_when_toolbar_is_used_after_switch(
         assert not dialog.isVisible()
 
     # Act: only the newly active project receives subsequent Edit and Remove
-    _select_label(qtbot, window, len(project_b.labels) - 1)
+    _select_label(qtbot, window, 0)
     _use_label_dialog(qtbot, window, "editLabelAction", edit)
     # Assert
     assert added.name == "Active edit"
     assert project_b.labels[-1] is added
-    assert _label_texts(window) == (["Active edit"] if empty else ["New", "Active edit"])
+    assert _label_texts(window) == (["Active edit"] if empty else ["Active edit", "New"])
     assert [x.name for x in project_a.labels] == ["Old"]
     assert not project_a.dirty
     # Act
@@ -489,7 +488,7 @@ def test_should_persist_imported_labels_when_extra_menu_is_clicked(
     _click_import_menu(qtbot, window, "Overwrite")
     # Assert
     assert calls == [(window, "Import CoralNet labelset", str(tmp_path), "CSV Files (*.csv);;All Files (*)")]
-    assert _label_texts(window) == ["Imported", "Algae", "Nine", "Eighth"]
+    assert _label_texts(window) == ["Eighth", "Imported", "Nine", "Algae"]
     assert project.labels[0] is existing
     assert existing.id == original_id
     expected = [(7, "New", "Imported"), (None, None, "Algae"), (9, "Nine", None), (8, "Eight", "Eighth")]

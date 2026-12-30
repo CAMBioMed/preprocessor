@@ -3,15 +3,23 @@
 from collections.abc import Iterable
 
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtWidgets import QDockWidget, QMenu, QTreeWidgetItem, QWidget
+from PySide6.QtWidgets import QDockWidget, QHeaderView, QMenu, QTreeWidgetItem, QWidget
 
 from preprocessor.gui.designer.ui_labels_dock import Ui_LabelsDock
 from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 from preprocessor.gui.utils import icon_from_resource
 
 
+def _label_sort_key(label: QAnnotationLabelModel) -> tuple[bool, str, bool, int]:
+    """Sort trimmed, case-insensitive codes first, then numeric IDs, with unknown IDs last."""
+    code = (label.coralnet_short_code or "").strip().casefold()
+    if code:
+        return False, code, False, 0
+    return True, "", label.coralnet_id is None, label.coralnet_id or 0
+
+
 class LabelsDockWidget(QDockWidget):
-    """Display label display names in order and request edits through shared actions."""
+    """Display label names, short codes and IDs in sorted order, with shared edit actions."""
 
     on_add_label_action: Signal = Signal()
     """Request creation of a label in the active project."""
@@ -28,6 +36,11 @@ class LabelsDockWidget(QDockWidget):
         super().__init__(parent)
         self.ui = Ui_LabelsDock()
         self.ui.setupUi(self)
+        header = self.ui.treeLabels.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self._setup_icons()
         self.ui.addLabelAction.triggered.connect(self._add_label)
         self.ui.editLabelAction.triggered.connect(self._edit_selected_label)
@@ -54,12 +67,20 @@ class LabelsDockWidget(QDockWidget):
         self._context_menu.exec(tree.viewport().mapToGlobal(pos))
 
     def set_labels(self, labels: Iterable[QAnnotationLabelModel]) -> None:
-        """Consume labels once, retaining selection only for the identical wrapper."""
+        """
+        Display codes alphabetically, then codeless labels by numeric CoralNet ID.
+
+        Codes compare trimmed and case-insensitively; blank codes are absent and
+        missing IDs sort last. Ties retain input order. Consume the iterable once
+        without reordering project data, retaining selection for the identical wrapper.
+        """
         selected = self._selected_label()
         self.ui.treeLabels.clear()
-        for label in labels:
+        for label in sorted(labels, key=_label_sort_key):
             item = QTreeWidgetItem()
             item.setText(0, label.displayName())
+            item.setText(1, label.coralnet_short_code or "")
+            item.setText(2, "" if label.coralnet_id is None else str(label.coralnet_id))
             item.setData(0, Qt.ItemDataRole.UserRole, label)
             self.ui.treeLabels.addTopLevelItem(item)
             if label is selected:

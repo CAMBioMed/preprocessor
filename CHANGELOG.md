@@ -3,6 +3,9 @@
 
 ## [Unreleased]
 
+- The labels tree shows CoralNet short codes and IDs, sorted by short code and
+  then by numeric ID for labels without short codes.
+
 - Import CoralNet labelset CSVs through Extra → Import CoralNet labelset, with one
   choice to keep existing information or overwrite supplied fields. Missing names
   are preserved and duplicate short codes are rejected before any changes.

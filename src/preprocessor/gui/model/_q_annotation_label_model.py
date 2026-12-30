@@ -54,7 +54,7 @@ class QAnnotationLabelModel(QModel[AnnotationLabel]):
 
         Only ``None`` is absent; empty strings are preserved. IDs are returned as text.
         """
-        return self._data.displayName()
+        return self._data.display_name()
 
     @property
     def coralnet_short_code(self) -> str | None:

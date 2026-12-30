@@ -27,8 +27,10 @@
       <property name="dragEnabled"><bool>false</bool></property>
       <property name="dragDropMode"><enum>QAbstractItemView::NoDragDrop</enum></property>
       <property name="sortingEnabled"><bool>false</bool></property>
-      <property name="headerHidden"><bool>true</bool></property>
+      <property name="headerHidden"><bool>false</bool></property>
       <column><property name="text"><string>Label</string></property></column>
+      <column><property name="text"><string>CoralNet Short Code</string></property></column>
+      <column><property name="text"><string>CoralNet ID</string></property></column>
      </widget>
     </item>
    </layout>

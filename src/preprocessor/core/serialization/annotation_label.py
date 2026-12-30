@@ -17,7 +17,7 @@ class AnnotationLabel(BaseModel, validate_assignment=True):
     coralnet_short_code: str | None = Field(default=None, description="The CoralNet short code, or None if unknown.")
     coralnet_id: int | None = Field(default=None, description="The CoralNet identifier, or None if unknown.")
 
-    def displayName(self) -> str:
+    def display_name(self) -> str:
         """
         Return the name, short code, CoralNet ID, or label ID, in that order.
 
