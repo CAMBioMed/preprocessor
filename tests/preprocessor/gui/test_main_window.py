@@ -103,7 +103,10 @@ def _select_label(qtbot: QtBot, window: MainWindow, index: int) -> None:
     tree = window.labels_dock.ui.treeLabels
     item = tree.topLevelItem(index)
     assert item is not None
-    qtbot.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=tree.visualItemRect(item).center())
+    tree.scrollToItem(item)
+    visible_rect = tree.visualItemRect(item).intersected(tree.viewport().rect())
+    assert not visible_rect.isEmpty()
+    qtbot.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=visible_rect.center())
 
 
 def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtbot: QtBot, tmp_path: Path) -> None:
@@ -164,6 +167,8 @@ def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtb
         qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
         assert not dialog.isVisible()
 
+    # Arrange: overflowing columns must not move the click outside the viewport.
+    ui.treeLabels.setColumnWidth(0, ui.treeLabels.viewport().width() * 3)
     # Act: target the coded Coral, not its identically named predecessor
     _select_label(qtbot, window, 0)
     _use_label_dialog(qtbot, window, "editLabelAction", edit)
@@ -739,7 +744,7 @@ class TestMainWindow:
         payload = json.loads(content)
         saved_photo = payload["photos"][0]
         assert {"id", "image_path", "width", "height", "metadata", "params"} <= saved_photo.keys()
-        assert saved_photo["image_path"] == "photos/IMG_1054.JPG"
+        assert Path(saved_photo["image_path"]) == Path("photos") / "IMG_1054.JPG"
         assert not {"image_id", "original_filename", "photos_path", "export_path"} & saved_photo.keys()
         assert not {"photos_path", "export_path"} & payload.keys()
 

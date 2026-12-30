@@ -291,7 +291,8 @@ def test_should_show_fallback_when_label_has_no_name(
     assert item.data(0, Qt.ItemDataRole.UserRole) is label
 
 
-def test_should_emit_selected_wrapper_when_toolbar_buttons_are_clicked(qtbot: QtBot) -> None:
+@pytest.mark.parametrize("wide_columns", [False, True])
+def test_should_emit_selected_wrapper_when_toolbar_buttons_are_clicked(qtbot: QtBot, wide_columns: bool) -> None:
     """Should emit selected wrapper when toolbar buttons are clicked."""
     # Arrange
     labels = [QAnnotationLabelModel(AnnotationLabel(id=UUID(int=i), name="Same")) for i in range(2)]
@@ -326,12 +327,18 @@ def test_should_emit_selected_wrapper_when_toolbar_buttons_are_clicked(qtbot: Qt
     qtbot.mouseClick(remove, Qt.MouseButton.LeftButton)
     assert added == [True]
     assert edited == removed == []
-    # Act: select the second duplicate name by clicking its actual row
-    item = ui.treeLabels.topLevelItem(1)
+    # Arrange: exercise a row whose full width extends beyond the visible viewport.
+    tree = ui.treeLabels
+    if wide_columns:
+        tree.setColumnWidth(0, tree.viewport().width() * 3)
+    # Act: select the second duplicate name through the visible part of its row.
+    item = tree.topLevelItem(1)
     assert item is not None
-    qtbot.mouseClick(
-        ui.treeLabels.viewport(), Qt.MouseButton.LeftButton, pos=ui.treeLabels.visualItemRect(item).center()
-    )
+    tree.scrollToItem(item)
+    visible_rect = tree.visualItemRect(item).intersected(tree.viewport().rect())
+    assert not visible_rect.isEmpty()
+    qtbot.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=visible_rect.center())
+    assert tree.selectedItems() == [item]
     qtbot.mouseClick(edit, Qt.MouseButton.LeftButton)
     qtbot.mouseClick(remove, Qt.MouseButton.LeftButton)
     # Assert
@@ -406,7 +413,10 @@ def test_should_target_right_clicked_label_when_context_menu_is_used(
     dock.on_edit_label_action.connect(lambda label: intents.append(("Edit", label)))
     dock.on_remove_label_action.connect(lambda label: intents.append(("Remove", label)))
     # Act: open the real popup on the other row, then click an action or dismiss it
-    texts = _request_context_menu(qtbot, dock, tree.visualItemRect(second).center(), action_index)
+    tree.scrollToItem(second)
+    visible_rect = tree.visualItemRect(second).intersected(tree.viewport().rect())
+    assert not visible_rect.isEmpty()
+    texts = _request_context_menu(qtbot, dock, visible_rect.center(), action_index)
     # Assert
     assert texts == ["Edit", "Remove"]
     assert tree.selectedItems() == [second]
