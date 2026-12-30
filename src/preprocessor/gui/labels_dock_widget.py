@@ -11,7 +11,7 @@ from preprocessor.gui.utils import icon_from_resource
 
 
 class LabelsDockWidget(QDockWidget):
-    """Display literal label names in order and request edits through shared actions."""
+    """Display label display names in order and request edits through shared actions."""
 
     on_add_label_action: Signal = Signal()
     """Request creation of a label in the active project."""
@@ -59,7 +59,7 @@ class LabelsDockWidget(QDockWidget):
         self.ui.treeLabels.clear()
         for label in labels:
             item = QTreeWidgetItem()
-            item.setText(0, label.name)
+            item.setText(0, label.displayName())
             item.setData(0, Qt.ItemDataRole.UserRole, label)
             self.ui.treeLabels.addTopLevelItem(item)
             if label is selected:

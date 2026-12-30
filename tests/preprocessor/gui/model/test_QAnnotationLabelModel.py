@@ -51,7 +51,6 @@ class Test_QAnnotationLabelModel(QModelTestBase[QAnnotationLabelModel]):
         "payload",
         [
             {"name": "Coral"},
-            {"id": str(LABEL_ID)},
             {"id": "invalid", "name": "Coral"},
             {"id": [], "name": "Coral"},
             {"id": str(LABEL_ID), "name": []},
@@ -66,6 +65,23 @@ class Test_QAnnotationLabelModel(QModelTestBase[QAnnotationLabelModel]):
         # Act / Assert
         with pytest.raises(ValidationError):
             QAnnotationLabelModel(payload)
+
+    def test_should_update_display_name_when_fallback_fields_change(self) -> None:
+        """Should update display name when fallback fields change."""
+        # Arrange
+        model = QAnnotationLabelModel({"id": str(LABEL_ID)})
+
+        # Act / Assert: each edit promotes the first present value.
+        assert model.name is None
+        assert model.displayName() == str(LABEL_ID)
+        model.coralnet_id = 0
+        assert model.displayName() == "0"
+        model.coralnet_short_code = "AC"
+        assert model.displayName() == "AC"
+        model.name = "Coral"
+        assert model.displayName() == "Coral"
+        model.name = None
+        assert model.displayName() == "AC"
 
     @pytest.mark.parametrize(
         ("field", "initial", "value"),
@@ -92,6 +108,7 @@ class Test_QAnnotationLabelModel(QModelTestBase[QAnnotationLabelModel]):
         [
             ("id", OTHER_ID, OTHER_ID),
             ("name", "Algae", "Algae"),
+            ("name", None, None),
             ("name", "", ""),
             ("name", " ", " "),
             ("name", "  Corail é  ", "  Corail é  "),
@@ -201,7 +218,7 @@ class Test_QAnnotationLabelModel(QModelTestBase[QAnnotationLabelModel]):
 
     @pytest.mark.parametrize(
         ("field", "value"),
-        [("id", "invalid"), ("name", None), ("coralnet_short_code", []), ("coralnet_id", "invalid")],
+        [("id", "invalid"), ("name", []), ("coralnet_short_code", []), ("coralnet_id", "invalid")],
     )
     def test_should_preserve_clean_state_and_emit_nothing_when_assignment_is_invalid(
         self, field: str, value: object

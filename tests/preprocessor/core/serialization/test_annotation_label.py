@@ -36,9 +36,9 @@ def test_should_preserve_typed_values_when_label_is_validated(
     assert label.coralnet_id == coralnet_id
 
 
-@pytest.mark.parametrize("name", ["", " ", "Coral"])
-def test_should_preserve_name_when_it_is_empty_or_untrimmed(name: str) -> None:
-    """Should preserve a name when it is empty or untrimmed."""
+@pytest.mark.parametrize("name", [None, "", " ", "Coral"])
+def test_should_preserve_name_when_it_is_absent_empty_or_untrimmed(name: str | None) -> None:
+    """Should preserve a name when it is absent, empty or untrimmed."""
 
     # Arrange / Act
     label = AnnotationLabel(id=LABEL_ID, name=name)
@@ -51,7 +51,6 @@ def test_should_preserve_name_when_it_is_empty_or_untrimmed(name: str) -> None:
     "payload",
     [
         {"name": "Coral"},
-        {"id": str(LABEL_ID)},
         {"id": "invalid", "name": "Coral"},
         {"id": [], "name": "Coral"},
         {"id": str(LABEL_ID), "name": []},
@@ -66,6 +65,46 @@ def test_should_reject_invalid_values_when_label_is_validated(payload: dict[str,
     # Arrange / Act / Assert
     with pytest.raises(ValidationError):
         AnnotationLabel.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "identifier", "expected"),
+    [
+        ("Coral", "AC", 42, "Coral"),
+        ("", "AC", 42, ""),
+        ("  Coral  ", "AC", 42, "  Coral  "),
+        (None, "AC", 42, "AC"),
+        (None, "", 42, ""),
+        (None, None, 0, "0"),
+        (None, None, -42, "-42"),
+        (None, None, None, str(LABEL_ID)),
+    ],
+)
+def test_should_choose_first_present_value_when_display_name_is_requested(
+    name: str | None, code: str | None, identifier: int | None, expected: str
+) -> None:
+    """Should choose first present value when display name is requested."""
+    # Arrange
+    label = AnnotationLabel(id=LABEL_ID, name=name, coralnet_short_code=code, coralnet_id=identifier)
+
+    # Act
+    result = label.displayName()
+
+    # Assert
+    assert result == expected
+
+
+def test_should_round_trip_unnamed_label_when_name_is_omitted() -> None:
+    """Should round trip unnamed label when name is omitted."""
+    # Arrange
+    label = AnnotationLabel(id=LABEL_ID)
+
+    # Act
+    restored = AnnotationLabel.model_validate_json(label.model_dump_json(exclude_none=True))
+
+    # Assert
+    assert restored.name is None
+    assert restored.displayName() == str(LABEL_ID)
 
 
 def test_should_reject_invalid_assignment_when_scalar_is_changed() -> None:

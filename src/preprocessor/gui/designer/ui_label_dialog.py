@@ -102,7 +102,7 @@ class Ui_LabelDialog(object):
     # setupUi
 
     def retranslateUi(self, LabelDialog):
-        self.lblName.setText(QCoreApplication.translate("LabelDialog", u"Name", None))
+        self.lblName.setText(QCoreApplication.translate("LabelDialog", u"Name (optional)", None))
         self.lblCoralnetId.setText(QCoreApplication.translate("LabelDialog", u"CoralNet ID (optional)", None))
         self.lblCoralnetShortCode.setText(QCoreApplication.translate("LabelDialog", u"CoralNet short code (optional)", None))
         self.lblError.setText("")

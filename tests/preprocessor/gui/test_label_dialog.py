@@ -205,16 +205,14 @@ def test_should_preserve_all_state_when_identifiers_conflict(
 @pytest.mark.parametrize(
     ("name", "identifier", "message"),
     [
-        ("", "", "Name is required."),
-        (" \t ", "", "Name is required."),
         ("Coral", "abc", "CoralNet ID must be an integer."),
         ("Coral", "1.5", "CoralNet ID must be an integer."),
     ],
 )
-def test_should_reject_without_mutation_when_required_input_is_invalid(
+def test_should_reject_without_mutation_when_identifier_input_is_invalid(
     qtbot: QtBot, edit: bool, name: str, identifier: str, message: str
 ) -> None:
-    """Should reject without mutation when required input is invalid."""
+    """Should reject without mutation when identifier input is invalid."""
     # Arrange
     project = _project()
     dialog = LabelDialog(project, project.labels[0] if edit else None)
@@ -229,6 +227,35 @@ def test_should_reject_without_mutation_when_required_input_is_invalid(
     assert dialog.ui.lblError.text() == message
     assert _snapshot(project) == before
     assert not project.dirty
+
+
+@pytest.mark.parametrize("edit", [False, True])
+@pytest.mark.parametrize("name", ["", " \t "])
+def test_should_save_absent_name_when_name_field_is_blank(qtbot: QtBot, edit: bool, name: str) -> None:
+    """Should save absent name when name field is blank."""
+    # Arrange
+    project = _project()
+    target = project.labels[0] if edit else None
+    dialog = LabelDialog(project, target)
+    _show(qtbot, dialog)
+    dialog.ui.txtName.setText(name)
+
+    # Act
+    qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+
+    # Assert
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    result = target if target is not None else project.labels[-1]
+    assert result.name is None
+    assert result.displayName() == ("Own" if edit else str(result.id))
+    assert project.dirty
+
+    # Act: reopen without promoting the fallback to a stored name.
+    reopened = LabelDialog(project, result)
+    _show(qtbot, reopened)
+
+    # Assert
+    assert reopened.ui.txtName.text() == ""
 
 
 @pytest.mark.parametrize("code", ["", "   ", "  Ac  "])

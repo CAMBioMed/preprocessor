@@ -87,6 +87,31 @@ def test_should_preserve_literal_flat_names_when_labels_are_displayed(qtbot: QtB
     assert all(not label.dirty for label in labels)
 
 
+@pytest.mark.parametrize(
+    ("code", "identifier", "expected"),
+    [("AC", 42, "AC"), (None, 0, "0"), (None, None, str(UUID(int=1)))],
+)
+def test_should_show_fallback_when_label_has_no_name(
+    qtbot: QtBot, code: str | None, identifier: int | None, expected: str
+) -> None:
+    """Should show fallback when label has no name."""
+    # Arrange
+    label = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=1), coralnet_short_code=code, coralnet_id=identifier))
+    dock = LabelsDockWidget()
+    qtbot.addWidget(dock)
+    dock.show()
+    qtbot.waitExposed(dock)
+
+    # Act
+    dock.set_labels([label])
+
+    # Assert
+    item = dock.ui.treeLabels.topLevelItem(0)
+    assert item is not None
+    assert item.text(0) == expected
+    assert item.data(0, Qt.ItemDataRole.UserRole) is label
+
+
 def test_should_emit_selected_wrapper_when_toolbar_buttons_are_clicked(qtbot: QtBot) -> None:
     """Should emit selected wrapper when toolbar buttons are clicked."""
     # Arrange

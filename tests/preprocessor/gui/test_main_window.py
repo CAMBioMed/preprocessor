@@ -362,6 +362,15 @@ def test_should_follow_only_active_labels_when_projects_and_labels_change(qtbot:
     # Act / Assert: active child and structural changes refresh the tree
     project_b.labels[0].name = "Renamed"
     assert _label_texts(window) == ["Renamed"]
+    # Act / Assert: edits to every fallback field refresh the visible label.
+    project_b.labels[0].name = None
+    assert _label_texts(window) == [str(UUID(int=10))]
+    project_b.labels[0].coralnet_id = 0
+    assert _label_texts(window) == ["0"]
+    project_b.labels[0].coralnet_short_code = "AC"
+    assert _label_texts(window) == ["AC"]
+    project_b.labels[0].name = "Renamed"
+    assert _label_texts(window) == ["Renamed"]
     added = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=11), name="Added"))
     project_b.labels.append(added)
     assert _label_texts(window) == ["Renamed", "Added"]

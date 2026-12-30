@@ -24,7 +24,7 @@ class LabelDialog(QDialog):
         """
         Populate the form without mutating the project.
 
-        Apply validates required name and unique optional CoralNet identifiers,
+        Apply validates unique optional CoralNet identifiers,
         showing inline feedback on failure. Success adds a label or edits the
         existing wrapper in place and accepts the dialog. Cancel rejects all input.
 
@@ -39,7 +39,7 @@ class LabelDialog(QDialog):
         self.ui.setupUi(self)
         self.setWindowTitle("Add label" if label is None else "Edit label")
         if label is not None:
-            self.ui.txtName.setText(label.name)
+            self.ui.txtName.setText(label.name or "")
             self.ui.txtCoralnetId.setText("" if label.coralnet_id is None else str(label.coralnet_id))
             self.ui.txtCoralnetShortCode.setText(label.coralnet_short_code or "")
         self.ui.btnCancel.clicked.connect(self.reject)
@@ -53,12 +53,10 @@ class LabelDialog(QDialog):
 
     def _apply_changes(self) -> None:
         """Validate all input before adding or editing a label, then accept on success."""
-        name = self.ui.txtName.text()
+        name_text = self.ui.txtName.text()
+        name = name_text if name_text.strip() else None
         id_text = self.ui.txtCoralnetId.text().strip()
         code = self.ui.txtCoralnetShortCode.text().strip() or None
-        if not name.strip():
-            self._show_error("Name is required.", self.ui.txtName)
-            return
         try:
             coralnet_id = int(id_text, 10) if id_text else None
         except ValueError:
