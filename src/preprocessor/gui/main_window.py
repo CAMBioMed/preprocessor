@@ -16,6 +16,7 @@ from preprocessor.core.transform.detect_quadrat_analysis import (
 from preprocessor.core.types import ImageRGB
 from preprocessor.gui.about_dialog import show_about_dialog
 from preprocessor.gui.apply_parameters_dialog import ApplyParametersDialog
+from preprocessor.gui.coralnet_labelset_import import import_coralnet_labelset
 from preprocessor.gui.designer.ui_main_window import Ui_MainWindow
 from preprocessor.gui.editor_dock_widget import EditorDockWidget
 from preprocessor.gui.jobs.add_photo_job import AddPhotoJob
@@ -221,6 +222,9 @@ class MainWindow(QMainWindow):
         self.ui.menuTools_DrawQuadrat.triggered.connect(lambda: self._handle_tool_action(Tool.DrawQuadrat))
         self.ui.menuTools_Ruler.triggered.connect(lambda: self._handle_tool_action(Tool.Ruler))
 
+        # Extra menu
+        self.ui.menuExtra_ImportCoralNetLabelset.triggered.connect(self._handle_import_coralnet_labelset_action)
+
         # Window menu
         self.ui.menuWindow_ShowThumbnailsPanel.triggered.connect(lambda: self.thumbnail_dock.setVisible(True))
         self.ui.menuWindow_ShowEditorPanel.triggered.connect(lambda: self.editor_dock.setVisible(True))
@@ -253,6 +257,20 @@ class MainWindow(QMainWindow):
         # Model
         self.model.on_current_project_changed.connect(self._handle_current_project_changed)
         self.model.on_current_photo_changed.connect(self._handle_current_photo_changed)
+
+    def _handle_import_coralnet_labelset_action(self) -> None:
+        """Choose a labelset CSV to import into the active, possibly untitled project."""
+        project = self.model.current_project
+        directory = project.project_file.parent if project.project_file else self.model.projects_path
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Import CoralNet labelset",
+            str(directory) if directory is not None else "",
+            "CSV Files (*.csv);;All Files (*)",
+        )
+        if not filename:
+            return
+        import_coralnet_labelset(self.model.current_project, Path(filename), parent=self)
 
     def _handle_add_label_action(self) -> None:
         """Open a modal dialog to add a label to the active project."""

@@ -25,6 +25,7 @@ from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
 from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 from preprocessor.gui.utils import patch_getOpenFileName_dialog
 from tests.preprocessor.gui.cls_FakeMsgBox import _FakeMsgBox
+from tests.preprocessor.gui.test_coralnet_labelset_import import choose_conflict, label_values
 
 
 def _labels_state(tmp_path: Path, names: tuple[str, ...] = ("Coral", "Algae")) -> QApplicationState:
@@ -441,6 +442,155 @@ def test_should_keep_labels_available_when_restoring_layout_without_labels(qtbot
     assert window.labels_dock.isVisible()
     assert window.dockWidgetArea(window.labels_dock) == Qt.DockWidgetArea.RightDockWidgetArea
     assert _label_texts(window) == ["Coral", "Algae"]
+
+
+def _click_import_menu(qtbot: QtBot, window: MainWindow, choice: str | None = None) -> None:
+    """Open Extra and click its visible import action, optionally answering a conflict."""
+    bar = window.menuBar()
+    bar.setNativeMenuBar(False)
+    menu = window.ui.menuExtra
+    qtbot.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.actionGeometry(menu.menuAction()).center())
+    assert menu.isVisible()
+    action = window.ui.menuExtra_ImportCoralNetLabelset
+    assert action.text() == "Import CoralNet labelset"
+    if choice is not None:
+        choose_conflict(qtbot, choice, window)
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(action).center())
+
+
+def test_should_persist_imported_labels_when_extra_menu_is_clicked(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """Should persist imported labels when Extra menu is clicked."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    project = state.current_project
+    existing = project.labels[0]
+    existing.coralnet_id = 7
+    existing.coralnet_short_code = "Old"
+    project.mark_clean()
+    original_id = existing.id
+    path = tmp_path / "labels.csv"
+    path.write_text("Label ID,Short Code,Name\n7,New,Imported\n9,Nine,\n8,Eight,Eighth\n")
+    project_path = tmp_path / "project.json"
+    assert QProjectModel.save_project_to_path(None, project, project_path)
+    calls: list[tuple[object, ...]] = []
+
+    def choose_file(*args: object) -> tuple[str, str]:
+        calls.append(args)
+        return str(path), "CSV Files (*.csv)"
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", choose_file)
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    # Act
+    _click_import_menu(qtbot, window, "Overwrite")
+    # Assert
+    assert calls == [(window, "Import CoralNet labelset", str(tmp_path), "CSV Files (*.csv);;All Files (*)")]
+    assert _label_texts(window) == ["Imported", "Algae", "Nine", "Eighth"]
+    assert project.labels[0] is existing
+    assert existing.id == original_id
+    expected = [(7, "New", "Imported"), (None, None, "Algae"), (9, "Nine", None), (8, "Eight", "Eighth")]
+    assert label_values(project) == expected
+    assert project.dirty
+    assert "*" in window.windowTitle()
+    ids = [label.id for label in project.labels]
+    # Act: save and reopen the observable result
+    assert QProjectModel.save_project_to_path(window, project, project_path)
+    reopened = QProjectModel.open_project_from_path(window, None, project_path, tmp_path)
+    # Assert
+    assert reopened is not None
+    assert label_values(reopened) == expected
+    assert [label.id for label in reopened.labels] == ids
+    assert not reopened.dirty
+    assert "*" not in window.windowTitle()
+
+
+@pytest.mark.parametrize("dirty", [False, True])
+@pytest.mark.parametrize("choice", ["Cancel", "close", "escape"])
+def test_should_preserve_selection_when_menu_import_is_canceled(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, dirty: bool, choice: str
+) -> None:
+    """Should preserve selection when menu import is canceled."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    project = state.current_project
+    project.labels[0].coralnet_id = 7
+    project.labels[0].coralnet_short_code = "Old"
+    project.mark_clean()
+    if dirty:
+        project.labels[0].name = "Edited"
+    original = list(project.labels)
+    values = label_values(project)
+    flags = [label.dirty for label in project.labels]
+    ids = [label.id for label in project.labels]
+    path = tmp_path / "labels.csv"
+    path.write_text("Label ID,Short Code\n7,New\n9,Nine\n")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(path), ""))
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    _select_label(qtbot, window, 0)
+    selected = window.labels_dock.ui.treeLabels.selectedItems()
+    # Act
+    _click_import_menu(qtbot, window, choice)
+    # Assert
+    assert list(project.labels) == original
+    assert label_values(project) == values
+    assert [label.id for label in project.labels] == ids
+    assert [label.dirty for label in project.labels] == flags
+    assert project.dirty == dirty
+    assert window.labels_dock.ui.treeLabels.selectedItems() == selected
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+@pytest.mark.parametrize("saved", [True, False])
+def test_should_target_active_project_when_menu_import_opens_file_picker(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, cancel: bool, saved: bool
+) -> None:
+    """Should target active project when menu import opens file picker."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    old = state.current_project
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    active = QProjectModel()
+    active_path = tmp_path / "active" / "project.json"
+    if saved:
+        active.project_file = active_path
+    state.current_project = active
+    state.projects_path = tmp_path
+    path = tmp_path / "labels.csv"
+    path.write_text("Label ID,Short Code\n7,New\n9,Nine\n")
+    calls: list[tuple[object, ...]] = []
+
+    def choose_file(*args: object) -> tuple[str, str]:
+        calls.append(args)
+        return ("" if cancel else str(path)), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", choose_file)
+    # Act
+    _click_import_menu(qtbot, window)
+    # Assert
+    assert calls == [
+        (
+            window,
+            "Import CoralNet labelset",
+            str(active_path.parent if saved else tmp_path),
+            "CSV Files (*.csv);;All Files (*)",
+        )
+    ]
+    assert label_values(old) == [(None, None, "Coral"), (None, None, "Algae")]
+    assert not old.dirty
+    assert label_values(active) == ([] if cancel else [(7, "New", None), (9, "Nine", None)])
+    assert active.dirty == (not cancel)
+    assert _label_texts(window) == ([] if cancel else ["New", "Nine"])
+    assert state.projects_path == tmp_path
 
 
 @pytest.fixture(autouse=True)

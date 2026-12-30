@@ -63,9 +63,16 @@
     <addaction name="menuTools_DrawQuadrat"/>
     <addaction name="menuTools_Ruler"/>
    </widget>
+   <widget class="QMenu" name="menuExtra">
+    <property name="title">
+     <string>Extra</string>
+    </property>
+    <addaction name="menuExtra_ImportCoralNetLabelset"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
    <addaction name="menuTools"/>
+   <addaction name="menuExtra"/>
    <addaction name="menuHelp"/>
    <addaction name="menuWindow"/>
   </widget>
@@ -202,6 +209,17 @@
   <action name="menuFile_ProjectSettings">
    <property name="text">
     <string>Project Se&amp;ttings...</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="menuExtra_ImportCoralNetLabelset">
+   <property name="text">
+    <string>Import CoralNet labelset</string>
+   </property>
+   <property name="statusTip">
+    <string>Import labels from a CoralNet labelset CSV.</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

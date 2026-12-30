@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+- Import CoralNet labelset CSVs through Extra → Import CoralNet labelset, with one
+  choice to keep existing information or overwrite supplied fields. Missing names
+  are preserved and duplicate short codes are rejected before any changes.
+
 - Label names are optional. Labels display their name, CoralNet short code, CoralNet ID,
   or label ID, in that order of availability.
 
