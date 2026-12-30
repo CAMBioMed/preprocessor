@@ -9,16 +9,85 @@ from _pytest.monkeypatch import MonkeyPatch
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
 from preprocessor.core.serialization.photo import Photo
 from preprocessor.core.serialization.project import Project
 from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model import QListModel, QPhotoModel, QProjectModel
+from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 
 
 @pytest.fixture(autouse=True)
 def ensure_qapp(qapp: QApplication) -> QApplication:
     """Ensure a QApplication exists for tests that rely on it."""
     return qapp
+
+
+def test_should_preserve_clean_ordered_labels_when_project_is_constructed() -> None:
+    """Should preserve clean ordered labels when project is constructed."""
+    # Arrange
+    labels = [AnnotationLabel(id=UUID(int=i), name=str(i)) for i in (2, 1)]
+    # Act
+    project = QProjectModel(Project(id=UUID(int=0), name="Project", metadata={}, photos=[], folders=[], labels=labels))
+    # Assert
+    assert [label.id for label in project.labels] == [label.id for label in labels]
+    assert project.labels.parent() is project
+    assert not project.dirty
+    assert all(not label.dirty for label in project.labels)
+
+
+def test_should_sync_and_disconnect_labels_when_collection_and_children_change(qtbot: QtBot) -> None:
+    """Should sync and disconnect labels when collection and children change."""
+    # Arrange
+    project = QProjectModel()
+    first = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=1), name="Coral"))
+    second = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=2), name="Algae"))
+    third = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=3), name="Branch"))
+    # Act / Assert: append and replace synchronize the saved sequence
+    with qtbot.waitSignal(project.on_labels_changed):
+        project.labels.append(first)
+    with qtbot.waitSignal(project.on_labels_changed):
+        project.labels.append(second)
+    with qtbot.waitSignal(project.on_labels_changed):
+        project.labels[0] = third
+    assert [label.name for label in project._data.labels] == ["Branch", "Algae"]
+    project.mark_clean()
+    with qtbot.waitSignal(project.on_labels_changed):
+        third.name = "Renamed"
+    assert project.dirty
+    assert project._data.labels[0].name == "Renamed"
+    # Act / Assert: removed children no longer notify or dirty the project
+    with qtbot.assertNotEmitted(project.on_labels_changed):
+        first.name = "Detached after replacement"
+    with qtbot.waitSignal(project.on_labels_changed):
+        project.labels.remove(third)
+    assert [label.name for label in project._data.labels] == ["Algae"]
+    project.mark_clean()
+    with qtbot.assertNotEmitted(project.on_labels_changed):
+        third.name = "Detached"
+        first.name = "Also detached"
+    assert not project.dirty
+
+
+def test_should_preserve_label_values_when_project_is_saved_and_reopened(tmp_path: Path) -> None:
+    """Should preserve label values when project is saved and reopened."""
+    # Arrange
+    labels = [
+        AnnotationLabel(id=UUID(int=2), name="Coral / Branch", coralnet_id=42, coralnet_short_code="CB"),
+        AnnotationLabel(id=UUID(int=1), name="  Algae é  "),
+    ]
+    project = QProjectModel(Project(id=UUID(int=0), name="Project", metadata={}, photos=[], folders=[], labels=labels))
+    path = tmp_path / "labels.pbproj"
+    # Act
+    assert QProjectModel.save_project_to_path(parent=None, project_model=project, path=path)
+    reopened = QProjectModel.open_project_from_path(
+        parent=None, old_project=None, new_project_file=path, initial_dir=tmp_path
+    )
+    # Assert
+    assert reopened is not None
+    assert reopened._data.labels == labels
+    assert [label.id for label in reopened.labels] == [label.id for label in labels]
+    assert not reopened.dirty
 
 
 @pytest.mark.parametrize(

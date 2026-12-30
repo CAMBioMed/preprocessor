@@ -14,8 +14,8 @@ class QAnnotationLabelModel(QModel[AnnotationLabel]):
 
     on_id_changed: Signal = Signal(object)
     """Emit the new :class:`~uuid.UUID` when the identifier changes."""
-    on_name_changed: Signal = Signal(str)
-    """Emit the new, untrimmed name when it changes."""
+    on_name_changed: Signal = Signal(object)
+    """Emit the new, untrimmed name, or ``None`` when cleared."""
     on_coralnet_short_code_changed: Signal = Signal(object)
     """Emit the new short code, or ``None`` when cleared."""
     on_coralnet_id_changed: Signal = Signal(object)
@@ -25,7 +25,7 @@ class QAnnotationLabelModel(QModel[AnnotationLabel]):
         """
         Wrap an existing label in place or validate a dictionary, initially clean.
 
-        :param data: A label or fields containing a caller-supplied UUID and name.
+        :param data: A label or fields containing a caller-supplied UUID.
         :raises pydantic.ValidationError: If dictionary fields are invalid or missing.
         """
         super().__init__(model_cls=AnnotationLabel, data=data)
@@ -40,13 +40,21 @@ class QAnnotationLabelModel(QModel[AnnotationLabel]):
         self._set_field("id", value)
 
     @property
-    def name(self) -> str:
-        """The untrimmed name, possibly empty; invalid edits raise ``ValidationError``."""
+    def name(self) -> str | None:
+        """The untrimmed name or ``None`` if unknown; invalid edits raise ``ValidationError``."""
         return self._data.name
 
     @name.setter
-    def name(self, value: str) -> None:
+    def name(self, value: str | None) -> None:
         self._set_field("name", value)
+
+    def displayName(self) -> str:
+        """
+        Return the name, short code, CoralNet ID, or label ID, in that order.
+
+        Only ``None`` is absent; empty strings are preserved. IDs are returned as text.
+        """
+        return self._data.display_name()
 
     @property
     def coralnet_short_code(self) -> str | None:

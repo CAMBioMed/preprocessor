@@ -53,6 +53,7 @@
     <addaction name="menuWindow_ShowThumbnailsPanel"/>
     <addaction name="menuWindow_ShowEditorPanel"/>
     <addaction name="menuWindow_ShowDirectoriesPanel"/>
+    <addaction name="menuWindow_ShowLabelsPanel"/>
    </widget>
    <widget class="QMenu" name="menuTools">
     <property name="title">
@@ -62,9 +63,16 @@
     <addaction name="menuTools_DrawQuadrat"/>
     <addaction name="menuTools_Ruler"/>
    </widget>
+   <widget class="QMenu" name="menuExtra">
+    <property name="title">
+     <string>Extra</string>
+    </property>
+    <addaction name="menuExtra_ImportCoralNetLabelset"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
    <addaction name="menuTools"/>
+   <addaction name="menuExtra"/>
    <addaction name="menuHelp"/>
    <addaction name="menuWindow"/>
   </widget>
@@ -193,9 +201,25 @@
     <string>Directories panel</string>
    </property>
   </action>
+  <action name="menuWindow_ShowLabelsPanel">
+   <property name="text">
+    <string>Labels panel</string>
+   </property>
+  </action>
   <action name="menuFile_ProjectSettings">
    <property name="text">
     <string>Project Se&amp;ttings...</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="menuExtra_ImportCoralNetLabelset">
+   <property name="text">
+    <string>Import CoralNet labelset</string>
+   </property>
+   <property name="statusTip">
+    <string>Import labels from a CoralNet labelset CSV.</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

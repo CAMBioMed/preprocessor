@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable, Iterable
 
 import pytest
@@ -10,6 +11,11 @@ import preprocessor.gui.main_window as main_window_mod
 from preprocessor.gui.jobs.qjobs import QJob
 from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.progress_dialog import ProgressDialog as OrigProgressDialog
+
+
+def pytest_configure() -> None:
+    """Default tests to offscreen Qt rendering unless a platform is explicitly selected."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture

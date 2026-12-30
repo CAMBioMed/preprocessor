@@ -2,24 +2,594 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from uuid import UUID
 
 import cv2
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from PIL import Image
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtCore import QByteArray, QPoint, QSettings, Qt, QTimer
+from PySide6.QtWidgets import QApplication, QDockWidget, QFileDialog, QMainWindow, QMessageBox
 from pytestqt.qtbot import QtBot
 
 import preprocessor.gui.main_window as main_window
 import preprocessor.gui.model._q_project_model as qpm_mod
 from preprocessor.core.serialization import CropParams, LensCorrectionParams, Photo, Point2D, RulerParams
+from preprocessor.core.serialization.annotation_label import AnnotationLabel
+from preprocessor.core.serialization.project import Project
 from preprocessor.core.type_corners import Corners
+from preprocessor.gui.label_dialog import LabelDialog
 from preprocessor.gui.main_window import MainWindow
 from preprocessor.gui.message_dialog import MessageDialog
 from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
+from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 from preprocessor.gui.utils import patch_getOpenFileName_dialog
 from tests.preprocessor.gui.cls_FakeMsgBox import _FakeMsgBox
+from tests.preprocessor.gui.test_coralnet_labelset_import import choose_conflict, label_values
+
+
+def _labels_state(tmp_path: Path, names: tuple[str, ...] = ("Coral", "Algae")) -> QApplicationState:
+    """Create isolated settings and a clean project with fixed label identifiers."""
+    state = QApplicationState()
+    state.settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    state.main_window_geometry = QByteArray()
+    state.main_window_state = QByteArray()
+    state.current_project = QProjectModel(
+        Project(
+            id=UUID(int=100),
+            name="Project",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[AnnotationLabel(id=UUID(int=i), name=name) for i, name in enumerate(names)],
+        )
+    )
+    return state
+
+
+def _label_texts(window: MainWindow) -> list[str]:
+    """Return the visible label row texts."""
+    tree = window.labels_dock.ui.treeLabels
+    texts: list[str] = []
+    for i in range(tree.topLevelItemCount()):
+        item = tree.topLevelItem(i)
+        assert item is not None
+        texts.append(item.text(0))
+    return texts
+
+
+def _click_label_action(qtbot: QtBot, window: MainWindow, action_name: str) -> None:
+    """Click an actual label toolbar button."""
+    ui = window.labels_dock.ui
+    button = ui.toolbar.widgetForAction(getattr(ui, action_name))
+    assert button is not None
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+
+
+def _use_label_dialog(
+    qtbot: QtBot, window: MainWindow, action_name: str, interact: Callable[[LabelDialog], None]
+) -> None:
+    """Drive the real modal dialog, surfacing callback errors without blocking exec."""
+    errors: list[Exception] = []
+    visited: list[bool] = []
+
+    def drive() -> None:
+        dialog = QApplication.activeModalWidget()
+        try:
+            assert isinstance(dialog, LabelDialog)
+            visited.append(True)
+            interact(dialog)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            if isinstance(dialog, LabelDialog) and dialog.isVisible():
+                dialog.reject()
+
+    timer = QTimer(window)
+    timer.setSingleShot(True)
+    timer.timeout.connect(drive)
+    timer.start(0)
+    try:
+        _click_label_action(qtbot, window, action_name)
+    finally:
+        timer.stop()
+    if errors:
+        raise errors[0]
+    assert visited == [True]
+
+
+def _select_label(qtbot: QtBot, window: MainWindow, index: int) -> None:
+    """Select a visible label by clicking its row."""
+    tree = window.labels_dock.ui.treeLabels
+    item = tree.topLevelItem(index)
+    assert item is not None
+    qtbot.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=tree.visualItemRect(item).center())
+
+
+def test_should_persist_remaining_labels_when_toolbar_flow_edits_and_removes(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should persist remaining labels when toolbar flow edits and removes."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    project = state.current_project
+    original = list(project.labels)
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    ui = window.labels_dock.ui
+
+    def add(dialog: LabelDialog) -> None:
+        assert dialog.windowTitle() == "Add label"
+        dialog.ui.txtName.setText("Coral")
+        dialog.ui.txtCoralnetId.setText("42")
+        dialog.ui.txtCoralnetShortCode.setText("  Ac  ")
+        qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+        assert not dialog.isVisible()
+
+    # Act: add a duplicate display name with unique identifiers
+    _use_label_dialog(qtbot, window, "addLabelAction", add)
+    # Assert
+    added = project.labels[2]
+    added_id = added.id
+    assert added_id not in {x.id for x in original}
+    assert added.coralnet_id == 42
+    assert added.coralnet_short_code == "Ac"
+    assert _label_texts(window) == ["Coral", "Coral", "Algae"]
+    assert project.dirty
+    assert "*" in window.windowTitle()
+    assert not ui.editLabelAction.isEnabled()
+    assert not ui.removeLabelAction.isEnabled()
+    project.mark_clean()
+
+    def conflict(dialog: LabelDialog) -> None:
+        dialog.ui.txtName.setText("Duplicate")
+        dialog.ui.txtCoralnetShortCode.setText("aC")
+        qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+        assert dialog.isVisible()
+        assert dialog.ui.lblError.text() == "CoralNet short code is already used by another label."
+        assert list(project.labels) == [*original, added]
+        assert not project.dirty
+        qtbot.mouseClick(dialog.ui.btnCancel, Qt.MouseButton.LeftButton)
+
+    # Act / Assert: failed Add must not mutate the clean project
+    _use_label_dialog(qtbot, window, "addLabelAction", conflict)
+    assert not project.dirty
+    assert _label_texts(window) == ["Coral", "Coral", "Algae"]
+
+    def edit(dialog: LabelDialog) -> None:
+        assert dialog.windowTitle() == "Edit label"
+        assert dialog.ui.txtCoralnetId.text() == "42"
+        dialog.ui.txtName.setText("Branch")
+        dialog.ui.txtCoralnetId.clear()
+        qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+        assert not dialog.isVisible()
+
+    # Act: target the coded Coral, not its identically named predecessor
+    _select_label(qtbot, window, 0)
+    _use_label_dialog(qtbot, window, "editLabelAction", edit)
+    # Assert
+    assert project.labels[2] is added
+    assert added.id == added_id
+    assert added.coralnet_id is None
+    assert added.coralnet_short_code == "Ac"
+    assert original[0].name == "Coral"
+    assert _label_texts(window) == ["Branch", "Coral", "Algae"]
+    selected = ui.treeLabels.selectedItems()
+    assert len(selected) == 1
+    assert selected[0].data(0, Qt.ItemDataRole.UserRole) is added
+    assert ui.editLabelAction.isEnabled()
+    # Act: remove the retained selection; no second row is auto-selected
+    _click_label_action(qtbot, window, "removeLabelAction")
+    # Assert
+    assert list(project.labels) == original
+    assert _label_texts(window) == ["Coral", "Algae"]
+    assert not ui.treeLabels.selectedItems()
+    assert not ui.editLabelAction.isEnabled()
+    assert not ui.removeLabelAction.isEnabled()
+    project.mark_clean()
+    with qtbot.assertNotEmitted(project.on_labels_changed):
+        added.name = "Detached"
+    assert not project.dirty
+
+    def edit_remaining(dialog: LabelDialog) -> None:
+        dialog.ui.txtName.setText("Remaining")
+        dialog.ui.txtCoralnetShortCode.setText("  Ag  ")
+        qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+        assert not dialog.isVisible()
+
+    # Act: persist an actual dialog edit and the earlier removal
+    _select_label(qtbot, window, 1)
+    _use_label_dialog(qtbot, window, "editLabelAction", edit_remaining)
+    path = tmp_path / "labels.pbproj"
+    assert QProjectModel.save_project_to_path(parent=window, project_model=project, path=path)
+    reopened = QProjectModel.open_project_from_path(
+        parent=window, old_project=None, new_project_file=path, initial_dir=tmp_path
+    )
+    # Assert
+    assert reopened is not None
+    assert [(x.id, x.name, x.coralnet_id, x.coralnet_short_code) for x in reopened.labels] == [
+        (original[0].id, "Coral", None, None),
+        (original[1].id, "Remaining", None, "Ag"),
+    ]
+    assert all(x.id != added_id for x in reopened.labels)
+    assert not reopened.dirty
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_should_target_only_active_project_when_toolbar_is_used_after_switch(
+    qtbot: QtBot, tmp_path: Path, empty: bool
+) -> None:
+    """Should target only active project when toolbar is used after switch."""
+    # Arrange: different wrappers deliberately reuse UUIDs across projects
+    state = _labels_state(tmp_path, ("Old",))
+    project_a = state.current_project
+    project_a.labels[0].coralnet_id = 42
+    project_a.labels[0].coralnet_short_code = "Ac"
+    project_a.labels[0].mark_clean()
+    project_a.mark_clean()
+    project_b = QProjectModel(
+        Project(
+            id=UUID(int=101),
+            name="Project B",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[] if empty else [AnnotationLabel(id=project_a.labels[0].id, name="New")],
+        )
+    )
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    _select_label(qtbot, window, 0)
+    # Act
+    state.current_project = project_b
+    # Assert: stale selection does not survive even with the same UUID
+    ui = window.labels_dock.ui
+    assert _label_texts(window) == ([] if empty else ["New"])
+    assert not ui.treeLabels.selectedItems()
+    assert ui.addLabelAction.isEnabled()
+    assert not ui.editLabelAction.isEnabled()
+    assert not ui.removeLabelAction.isEnabled()
+    # Act / Assert: disabled buttons cannot edit or remove stale targets
+    _click_label_action(qtbot, window, "editLabelAction")
+    _click_label_action(qtbot, window, "removeLabelAction")
+    assert [x.name for x in project_a.labels] == ["Old"]
+    assert not project_a.dirty
+    assert not project_b.dirty
+
+    def add(dialog: LabelDialog) -> None:
+        dialog.ui.txtName.setText("Active")
+        # Identifiers in the inactive project do not conflict
+        dialog.ui.txtCoralnetId.setText("42")
+        dialog.ui.txtCoralnetShortCode.setText(" Ac ")
+        qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+        assert not dialog.isVisible()
+
+    # Act
+    _use_label_dialog(qtbot, window, "addLabelAction", add)
+    # Assert
+    added = project_b.labels[-1]
+    assert _label_texts(window) == (["Active"] if empty else ["Active", "New"])
+    assert [x.name for x in project_b.labels] == (["Active"] if empty else ["New", "Active"])
+    assert project_b.dirty
+    assert not project_a.dirty
+
+    def edit(dialog: LabelDialog) -> None:
+        dialog.ui.txtName.setText("Active edit")
+        qtbot.mouseClick(dialog.ui.btnApply, Qt.MouseButton.LeftButton)
+        assert not dialog.isVisible()
+
+    # Act: only the newly active project receives subsequent Edit and Remove
+    _select_label(qtbot, window, 0)
+    _use_label_dialog(qtbot, window, "editLabelAction", edit)
+    # Assert
+    assert added.name == "Active edit"
+    assert project_b.labels[-1] is added
+    assert _label_texts(window) == (["Active edit"] if empty else ["Active edit", "New"])
+    assert [x.name for x in project_a.labels] == ["Old"]
+    assert not project_a.dirty
+    # Act
+    _click_label_action(qtbot, window, "removeLabelAction")
+    project_b.mark_clean()
+    with qtbot.assertNotEmitted(project_b.on_labels_changed):
+        added.name = "Detached"
+    # Assert
+    assert _label_texts(window) == ([] if empty else ["New"])
+    assert not project_b.dirty
+    assert not ui.treeLabels.selectedItems()
+    assert not ui.editLabelAction.isEnabled()
+    assert not ui.removeLabelAction.isEnabled()
+    assert [x.name for x in project_a.labels] == ["Old"]
+    assert not project_a.dirty
+
+
+def test_should_show_labels_at_far_right_when_layout_is_fresh(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should show labels at far right when layout is fresh."""
+    # Arrange
+    window = MainWindow(_labels_state(tmp_path))
+    qtbot.addWidget(window)
+    window.resize(1400, 900)
+    # Act
+    window.show()
+    qtbot.waitExposed(window)
+    # Assert
+    qtbot.waitUntil(window.labels_dock.isVisible)
+    assert window.dockWidgetArea(window.labels_dock) == Qt.DockWidgetArea.RightDockWidgetArea
+    assert window.labels_dock.mapTo(window, QPoint()).x() > window.editor_dock.mapTo(window, QPoint()).x()
+    assert _label_texts(window) == ["Coral", "Algae"]
+    assert window.labels_dock.objectName() == "LabelsDock"
+    # Act / Assert: Window action shows rather than toggles
+    window.labels_dock.close()
+    assert not window.labels_dock.isVisible()
+    window.ui.menuWindow_ShowLabelsPanel.trigger()
+    assert window.labels_dock.isVisible()
+    window.ui.menuWindow_ShowLabelsPanel.trigger()
+    assert window.labels_dock.isVisible()
+    assert _label_texts(window) == ["Coral", "Algae"]
+
+
+def test_should_follow_only_active_labels_when_projects_and_labels_change(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should follow only active labels when projects and labels change."""
+    # Arrange
+    state = _labels_state(tmp_path, ("A",))
+    project_a = state.current_project
+    project_b = QProjectModel(
+        Project(
+            id=UUID(int=101),
+            name="Project B",
+            metadata={},
+            photos=[],
+            folders=[],
+            labels=[AnnotationLabel(id=UUID(int=10), name="B")],
+        ),
+        project_file=tmp_path / "project.pbproj",
+    )
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    # Act / Assert: project switch disconnects the formerly active project
+    state.current_project = project_b
+    source = tmp_path / "photo.jpg"
+    Image.new("RGB", (16, 16)).save(source)
+    photo = QPhotoModel(Photo(id="photo", image_path=source, width=16, height=16, metadata={}))
+    project_b.photos.append(photo)
+    state.current_photo = photo
+    assert _label_texts(window) == ["B"]
+    project_a.labels[0].name = "Detached"
+    assert _label_texts(window) == ["B"]
+    # Act / Assert: active child and structural changes refresh the tree
+    project_b.labels[0].name = "Renamed"
+    assert _label_texts(window) == ["Renamed"]
+    # Act / Assert: edits to every fallback field refresh the visible label.
+    project_b.labels[0].name = None
+    assert _label_texts(window) == [str(UUID(int=10))]
+    project_b.labels[0].coralnet_id = 0
+    assert _label_texts(window) == ["0"]
+    project_b.labels[0].coralnet_short_code = "AC"
+    assert _label_texts(window) == ["AC"]
+    project_b.labels[0].name = "Renamed"
+    assert _label_texts(window) == ["Renamed"]
+    added = QAnnotationLabelModel(AnnotationLabel(id=UUID(int=11), name="Added"))
+    project_b.labels.append(added)
+    assert _label_texts(window) == ["Renamed", "Added"]
+    project_b.labels.remove(added)
+    assert _label_texts(window) == ["Renamed"]
+    tree = window.labels_dock.ui.treeLabels
+    item = tree.topLevelItem(0)
+    assert item is not None
+    tree.setCurrentItem(item)
+    tree.itemDoubleClicked.emit(item, 0)
+    assert state.current_photo is photo
+    # Act / Assert: an empty project clears all old rows
+    state.current_project = QProjectModel()
+    assert _label_texts(window) == []
+    project_b.labels[0].name = "Also detached"
+    assert _label_texts(window) == []
+    assert state.current_photo is photo
+
+
+def test_should_restore_hidden_left_labels_when_layout_was_saved(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should restore hidden left labels when layout was saved."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    original = MainWindow(state)
+    qtbot.addWidget(original)
+    original.show()
+    qtbot.waitExposed(original)
+    original.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, original.labels_dock)
+    original.labels_dock.hide()
+    # Act
+    original.write_settings()
+    restored_state = _labels_state(tmp_path)
+    restored_state.read_settings()
+    restored = MainWindow(restored_state)
+    qtbot.addWidget(restored)
+    restored.show()
+    qtbot.waitExposed(restored)
+    # Assert
+    assert not restored.labels_dock.isVisible()
+    assert restored.dockWidgetArea(restored.labels_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+    restored.ui.menuWindow_ShowLabelsPanel.trigger()
+    assert restored.labels_dock.isVisible()
+    assert restored.dockWidgetArea(restored.labels_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+    assert _label_texts(restored) == ["Coral", "Algae"]
+
+
+def test_should_keep_labels_available_when_restoring_layout_without_labels(qtbot: QtBot, tmp_path: Path) -> None:
+    """Should keep labels available when restoring layout without labels."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    legacy = QMainWindow()
+    qtbot.addWidget(legacy)
+    for name, area in (
+        ("EditorDock", Qt.DockWidgetArea.RightDockWidgetArea),
+        ("TreeDock", Qt.DockWidgetArea.LeftDockWidgetArea),
+        ("ThumbnailDock", Qt.DockWidgetArea.BottomDockWidgetArea),
+    ):
+        dock = QDockWidget(legacy)
+        dock.setObjectName(name)
+        legacy.addDockWidget(area, dock)
+    state.main_window_state = legacy.saveState()
+    # Act
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    # Assert
+    assert window.labels_dock.isVisible()
+    assert window.dockWidgetArea(window.labels_dock) == Qt.DockWidgetArea.RightDockWidgetArea
+    assert _label_texts(window) == ["Coral", "Algae"]
+
+
+def _click_import_menu(qtbot: QtBot, window: MainWindow, choice: str | None = None) -> None:
+    """Open Extra and click its visible import action, optionally answering a conflict."""
+    bar = window.menuBar()
+    bar.setNativeMenuBar(False)
+    menu = window.ui.menuExtra
+    qtbot.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.actionGeometry(menu.menuAction()).center())
+    assert menu.isVisible()
+    action = window.ui.menuExtra_ImportCoralNetLabelset
+    assert action.text() == "Import CoralNet labelset"
+    if choice is not None:
+        choose_conflict(qtbot, choice, window)
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(action).center())
+
+
+def test_should_persist_imported_labels_when_extra_menu_is_clicked(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """Should persist imported labels when Extra menu is clicked."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    project = state.current_project
+    existing = project.labels[0]
+    existing.coralnet_id = 7
+    existing.coralnet_short_code = "Old"
+    project.mark_clean()
+    original_id = existing.id
+    path = tmp_path / "labels.csv"
+    path.write_text("Label ID,Short Code,Name\n7,New,Imported\n9,Nine,\n8,Eight,Eighth\n")
+    project_path = tmp_path / "project.json"
+    assert QProjectModel.save_project_to_path(None, project, project_path)
+    calls: list[tuple[object, ...]] = []
+
+    def choose_file(*args: object) -> tuple[str, str]:
+        calls.append(args)
+        return str(path), "CSV Files (*.csv)"
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", choose_file)
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    # Act
+    _click_import_menu(qtbot, window, "Overwrite")
+    # Assert
+    assert calls == [(window, "Import CoralNet labelset", str(tmp_path), "CSV Files (*.csv);;All Files (*)")]
+    assert _label_texts(window) == ["Eighth", "Imported", "Nine", "Algae"]
+    assert project.labels[0] is existing
+    assert existing.id == original_id
+    expected = [(7, "New", "Imported"), (None, None, "Algae"), (9, "Nine", None), (8, "Eight", "Eighth")]
+    assert label_values(project) == expected
+    assert project.dirty
+    assert "*" in window.windowTitle()
+    ids = [label.id for label in project.labels]
+    # Act: save and reopen the observable result
+    assert QProjectModel.save_project_to_path(window, project, project_path)
+    reopened = QProjectModel.open_project_from_path(window, None, project_path, tmp_path)
+    # Assert
+    assert reopened is not None
+    assert label_values(reopened) == expected
+    assert [label.id for label in reopened.labels] == ids
+    assert not reopened.dirty
+    assert "*" not in window.windowTitle()
+
+
+@pytest.mark.parametrize("dirty", [False, True])
+@pytest.mark.parametrize("choice", ["Cancel", "close", "escape"])
+def test_should_preserve_selection_when_menu_import_is_canceled(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, dirty: bool, choice: str
+) -> None:
+    """Should preserve selection when menu import is canceled."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    project = state.current_project
+    project.labels[0].coralnet_id = 7
+    project.labels[0].coralnet_short_code = "Old"
+    project.mark_clean()
+    if dirty:
+        project.labels[0].name = "Edited"
+    original = list(project.labels)
+    values = label_values(project)
+    flags = [label.dirty for label in project.labels]
+    ids = [label.id for label in project.labels]
+    path = tmp_path / "labels.csv"
+    path.write_text("Label ID,Short Code\n7,New\n9,Nine\n")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(path), ""))
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    _select_label(qtbot, window, 0)
+    selected = window.labels_dock.ui.treeLabels.selectedItems()
+    # Act
+    _click_import_menu(qtbot, window, choice)
+    # Assert
+    assert list(project.labels) == original
+    assert label_values(project) == values
+    assert [label.id for label in project.labels] == ids
+    assert [label.dirty for label in project.labels] == flags
+    assert project.dirty == dirty
+    assert window.labels_dock.ui.treeLabels.selectedItems() == selected
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+@pytest.mark.parametrize("saved", [True, False])
+def test_should_target_active_project_when_menu_import_opens_file_picker(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: MonkeyPatch, cancel: bool, saved: bool
+) -> None:
+    """Should target active project when menu import opens file picker."""
+    # Arrange
+    state = _labels_state(tmp_path)
+    old = state.current_project
+    window = MainWindow(state)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    active = QProjectModel()
+    active_path = tmp_path / "active" / "project.json"
+    if saved:
+        active.project_file = active_path
+    state.current_project = active
+    state.projects_path = tmp_path
+    path = tmp_path / "labels.csv"
+    path.write_text("Label ID,Short Code\n7,New\n9,Nine\n")
+    calls: list[tuple[object, ...]] = []
+
+    def choose_file(*args: object) -> tuple[str, str]:
+        calls.append(args)
+        return ("" if cancel else str(path)), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", choose_file)
+    # Act
+    _click_import_menu(qtbot, window)
+    # Assert
+    assert calls == [
+        (
+            window,
+            "Import CoralNet labelset",
+            str(active_path.parent if saved else tmp_path),
+            "CSV Files (*.csv);;All Files (*)",
+        )
+    ]
+    assert label_values(old) == [(None, None, "Coral"), (None, None, "Algae")]
+    assert not old.dirty
+    assert label_values(active) == ([] if cancel else [(7, "New", None), (9, "Nine", None)])
+    assert active.dirty == (not cancel)
+    assert _label_texts(window) == ([] if cancel else ["New", "Nine"])
+    assert state.projects_path == tmp_path
 
 
 @pytest.fixture(autouse=True)

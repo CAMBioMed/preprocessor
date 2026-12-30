@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'main_window.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.10.2
+## Created by: Qt User Interface Compiler version 6.11.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -62,9 +62,14 @@ class Ui_MainWindow(object):
         self.menuWindow_ShowEditorPanel.setObjectName(u"menuWindow_ShowEditorPanel")
         self.menuWindow_ShowDirectoriesPanel = QAction(MainWindow)
         self.menuWindow_ShowDirectoriesPanel.setObjectName(u"menuWindow_ShowDirectoriesPanel")
+        self.menuWindow_ShowLabelsPanel = QAction(MainWindow)
+        self.menuWindow_ShowLabelsPanel.setObjectName(u"menuWindow_ShowLabelsPanel")
         self.menuFile_ProjectSettings = QAction(MainWindow)
         self.menuFile_ProjectSettings.setObjectName(u"menuFile_ProjectSettings")
         self.menuFile_ProjectSettings.setMenuRole(QAction.MenuRole.NoRole)
+        self.menuExtra_ImportCoralNetLabelset = QAction(MainWindow)
+        self.menuExtra_ImportCoralNetLabelset.setObjectName(u"menuExtra_ImportCoralNetLabelset")
+        self.menuExtra_ImportCoralNetLabelset.setMenuRole(QAction.MenuRole.NoRole)
         self.menuTools_Move = QAction(MainWindow)
         self.menuTools_Move.setObjectName(u"menuTools_Move")
         self.menuTools_Move.setCheckable(True)
@@ -91,6 +96,8 @@ class Ui_MainWindow(object):
         self.menuWindow.setObjectName(u"menuWindow")
         self.menuTools = QMenu(self.menubar)
         self.menuTools.setObjectName(u"menuTools")
+        self.menuExtra = QMenu(self.menubar)
+        self.menuExtra.setObjectName(u"menuExtra")
         MainWindow.setMenuBar(self.menubar)
         self.statusbar = QStatusBar(MainWindow)
         self.statusbar.setObjectName(u"statusbar")
@@ -102,6 +109,7 @@ class Ui_MainWindow(object):
         self.menubar.addAction(self.menuFile.menuAction())
         self.menubar.addAction(self.menuEdit.menuAction())
         self.menubar.addAction(self.menuTools.menuAction())
+        self.menubar.addAction(self.menuExtra.menuAction())
         self.menubar.addAction(self.menuHelp.menuAction())
         self.menubar.addAction(self.menuWindow.menuAction())
         self.menuFile.addAction(self.menuFile_NewProject)
@@ -118,9 +126,11 @@ class Ui_MainWindow(object):
         self.menuWindow.addAction(self.menuWindow_ShowThumbnailsPanel)
         self.menuWindow.addAction(self.menuWindow_ShowEditorPanel)
         self.menuWindow.addAction(self.menuWindow_ShowDirectoriesPanel)
+        self.menuWindow.addAction(self.menuWindow_ShowLabelsPanel)
         self.menuTools.addAction(self.menuTools_Move)
         self.menuTools.addAction(self.menuTools_DrawQuadrat)
         self.menuTools.addAction(self.menuTools_Ruler)
+        self.menuExtra.addAction(self.menuExtra_ImportCoralNetLabelset)
         self.toolBar.addAction(self.menuFile_OpenProject)
         self.toolBar.addAction(self.menuFile_SaveProject)
         self.toolBar.addSeparator()
@@ -169,7 +179,12 @@ class Ui_MainWindow(object):
         self.menuWindow_ShowThumbnailsPanel.setText(QCoreApplication.translate("MainWindow", u"Thumbnails panel", None))
         self.menuWindow_ShowEditorPanel.setText(QCoreApplication.translate("MainWindow", u"Editor panel", None))
         self.menuWindow_ShowDirectoriesPanel.setText(QCoreApplication.translate("MainWindow", u"Directories panel", None))
+        self.menuWindow_ShowLabelsPanel.setText(QCoreApplication.translate("MainWindow", u"Labels panel", None))
         self.menuFile_ProjectSettings.setText(QCoreApplication.translate("MainWindow", u"Project Se&ttings...", None))
+        self.menuExtra_ImportCoralNetLabelset.setText(QCoreApplication.translate("MainWindow", u"Import CoralNet labelset", None))
+#if QT_CONFIG(statustip)
+        self.menuExtra_ImportCoralNetLabelset.setStatusTip(QCoreApplication.translate("MainWindow", u"Import labels from a CoralNet labelset CSV.", None))
+#endif // QT_CONFIG(statustip)
         self.menuTools_Move.setText(QCoreApplication.translate("MainWindow", u"Move", None))
         self.menuTools_DrawQuadrat.setText(QCoreApplication.translate("MainWindow", u"Draw quadrat", None))
         self.menuTools_Ruler.setText(QCoreApplication.translate("MainWindow", u"Ruler", None))
@@ -178,6 +193,7 @@ class Ui_MainWindow(object):
         self.menuEdit.setTitle(QCoreApplication.translate("MainWindow", u"&Edit", None))
         self.menuWindow.setTitle(QCoreApplication.translate("MainWindow", u"&Window", None))
         self.menuTools.setTitle(QCoreApplication.translate("MainWindow", u"Tools", None))
+        self.menuExtra.setTitle(QCoreApplication.translate("MainWindow", u"Extra", None))
         self.toolBar.setWindowTitle(QCoreApplication.translate("MainWindow", u"Main Toolbar", None))
         pass
     # retranslateUi

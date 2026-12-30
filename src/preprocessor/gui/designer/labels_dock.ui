@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>LabelsDock</class>
+ <widget class="QDockWidget" name="LabelsDock">
+  <property name="windowTitle"><string>Labels</string></property>
+  <widget class="QWidget" name="dockWidgetContents">
+   <layout class="QGridLayout" name="gridLayout" rowstretch="0,1">
+    <property name="leftMargin"><number>3</number></property>
+    <property name="topMargin"><number>3</number></property>
+    <property name="rightMargin"><number>3</number></property>
+    <property name="bottomMargin"><number>3</number></property>
+    <item row="0" column="0">
+     <widget class="QToolBar" name="toolbar">
+      <property name="movable"><bool>false</bool></property>
+      <property name="floatable"><bool>false</bool></property>
+      <property name="orientation"><enum>Qt::Horizontal</enum></property>
+      <property name="toolButtonStyle"><enum>Qt::ToolButtonIconOnly</enum></property>
+      <addaction name="addLabelAction"/>
+      <addaction name="editLabelAction"/>
+      <addaction name="removeLabelAction"/>
+     </widget>
+    </item>
+    <item row="1" column="0">
+     <widget class="QTreeWidget" name="treeLabels">
+      <property name="selectionMode"><enum>QAbstractItemView::SingleSelection</enum></property>
+      <property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property>
+      <property name="dragEnabled"><bool>false</bool></property>
+      <property name="dragDropMode"><enum>QAbstractItemView::NoDragDrop</enum></property>
+      <property name="sortingEnabled"><bool>true</bool></property>
+      <property name="headerHidden"><bool>false</bool></property>
+      <column><property name="text"><string>Label</string></property></column>
+      <column><property name="text"><string>CoralNet Short Code</string></property></column>
+      <column><property name="text"><string>CoralNet ID</string></property></column>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <action name="addLabelAction">
+   <property name="text"><string>Add</string></property>
+  </action>
+  <action name="editLabelAction">
+   <property name="enabled"><bool>false</bool></property>
+   <property name="text"><string>Edit</string></property>
+  </action>
+  <action name="removeLabelAction">
+   <property name="enabled"><bool>false</bool></property>
+   <property name="text"><string>Remove</string></property>
+  </action>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

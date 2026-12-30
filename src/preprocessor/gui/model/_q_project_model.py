@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 from preprocessor.core.serialization.folder import Folder
 from preprocessor.core.serialization.project import Project
 from preprocessor.gui.message_dialog import MessageDialog
+from preprocessor.gui.model._q_annotation_label_model import QAnnotationLabelModel
 from preprocessor.gui.model._q_list_model import QListModel
 from preprocessor.gui.model._q_model import QModel
 from preprocessor.gui.model._q_photo_model import QPhotoModel
@@ -29,9 +30,12 @@ class QProjectModel(QModel[Project]):
     on_folders_changed: Signal = Signal(object)
     on_project_file_changed: Signal = Signal(object)
     on_photos_changed: Signal = Signal()
+    on_labels_changed: Signal = Signal()
+    """Emit when the label collection or a contained label changes."""
     on_photos_path_changed: Signal = Signal(object)
     on_export_path_changed: Signal = Signal(object)
 
+    _labels: QListModel[QAnnotationLabelModel]
     _photos: QListModel[QPhotoModel]
     _connected_photos: set[QPhotoModel]
     _project_file: Path | None
@@ -61,6 +65,9 @@ class QProjectModel(QModel[Project]):
         self._photos.bind_to_model(self, "photos", self._handle_photos_changed)
         # Populate the QListModel containers from the initial data
         self._photos.populate_from_data(self._data.photos, QPhotoModel)
+        self._labels = QListModel[QAnnotationLabelModel](parent=self)
+        self._labels.bind_to_model(self, "labels", self._handle_labels_changed)
+        self._labels.populate_from_data(self._data.labels, QAnnotationLabelModel)
 
     ################
     ## Properties ##
@@ -123,6 +130,11 @@ class QProjectModel(QModel[Project]):
         self._set_field("folders", value)
 
     @property
+    def labels(self) -> QListModel[QAnnotationLabelModel]:
+        """The ordered, flat collection of project-local labels."""
+        return self._labels
+
+    @property
     def photos_path(self) -> Path | None:
         """The session-only directory from which photos were last added."""
         return self._photos_path
@@ -149,6 +161,12 @@ class QProjectModel(QModel[Project]):
     #####################
     ## Signal Handlers ##
     #####################
+
+    def _handle_labels_changed(self) -> None:
+        """Notify callers that a contained label changed."""
+        self.mark_dirty()
+        self.on_labels_changed.emit()
+        self.on_changed.emit()
 
     def _handle_photos_changed(self) -> None:
         """Handle a change in the photo models."""

@@ -16,13 +16,16 @@ from preprocessor.core.transform.detect_quadrat_analysis import (
 from preprocessor.core.types import ImageRGB
 from preprocessor.gui.about_dialog import show_about_dialog
 from preprocessor.gui.apply_parameters_dialog import ApplyParametersDialog
+from preprocessor.gui.coralnet_labelset_import import import_coralnet_labelset
 from preprocessor.gui.designer.ui_main_window import Ui_MainWindow
 from preprocessor.gui.editor_dock_widget import EditorDockWidget
 from preprocessor.gui.jobs.add_photo_job import AddPhotoJob
 from preprocessor.gui.jobs.export_photo_job import ExportPhotoJob
 from preprocessor.gui.jobs.qjobs import QJob
+from preprocessor.gui.label_dialog import LabelDialog
+from preprocessor.gui.labels_dock_widget import LabelsDockWidget
 from preprocessor.gui.metadata_dialog import MetadataDialog
-from preprocessor.gui.model import QApplicationState, QPhotoModel, QProjectModel
+from preprocessor.gui.model import QAnnotationLabelModel, QApplicationState, QPhotoModel, QProjectModel
 from preprocessor.gui.photo_editor_widget import PhotoEditorWidget, Tool
 from preprocessor.gui.progress_dialog import ProgressDialog
 from preprocessor.gui.project_settings_dialog import ProjectSettingsDialog
@@ -46,6 +49,8 @@ class MainWindow(QMainWindow):
     """The dock widget with edit controls."""
     tree_dock: TreeDockWidget
     """The dock widget showing directories of project photos."""
+    labels_dock: LabelsDockWidget
+    """The dock widget showing project labels."""
     central_widget: PhotoEditorWidget
     """The central widget showing the image."""
     _bound_project: QProjectModel | None = None
@@ -60,6 +65,7 @@ class MainWindow(QMainWindow):
         self._create_thumbnail_dock()
         self._create_editor_dock()
         self._create_tree_dock()
+        self._create_labels_dock()
         self._create_photo_editor()
 
         self.model = model
@@ -79,6 +85,7 @@ class MainWindow(QMainWindow):
                 old_project.on_project_file_changed.disconnect(self._handle_project_file_changed)
                 old_project.on_dirty_changed.disconnect(self._handle_dirty_changed)
                 old_project.photos.on_changed.disconnect(self._handle_photos_changed)
+                old_project.on_labels_changed.disconnect(self._handle_labels_changed)
 
         self._bound_project = project
         # Connect new project
@@ -86,6 +93,7 @@ class MainWindow(QMainWindow):
             project.on_project_file_changed.connect(self._handle_project_file_changed)
             project.on_dirty_changed.connect(self._handle_dirty_changed)
             project.photos.on_changed.connect(self._handle_photos_changed)
+            project.on_labels_changed.connect(self._handle_labels_changed)
 
     def _handle_project_file_changed(self, _path: Path | None) -> None:
         """Handle when the project's file changes."""
@@ -183,6 +191,13 @@ class MainWindow(QMainWindow):
         self.tree_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.tree_dock)
 
+    def _create_labels_dock(self) -> None:
+        """Create the flat label tree to the right of the editor controls."""
+        self.labels_dock = LabelsDockWidget(self)
+        self.labels_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.labels_dock)
+        self.splitDockWidget(self.editor_dock, self.labels_dock, Qt.Orientation.Horizontal)
+
     def _create_photo_editor(self) -> None:
         """Create the central photo editor widget."""
         self.central_widget = PhotoEditorWidget(self)
@@ -207,10 +222,14 @@ class MainWindow(QMainWindow):
         self.ui.menuTools_DrawQuadrat.triggered.connect(lambda: self._handle_tool_action(Tool.DrawQuadrat))
         self.ui.menuTools_Ruler.triggered.connect(lambda: self._handle_tool_action(Tool.Ruler))
 
+        # Extra menu
+        self.ui.menuExtra_ImportCoralNetLabelset.triggered.connect(self._handle_import_coralnet_labelset_action)
+
         # Window menu
         self.ui.menuWindow_ShowThumbnailsPanel.triggered.connect(lambda: self.thumbnail_dock.setVisible(True))
         self.ui.menuWindow_ShowEditorPanel.triggered.connect(lambda: self.editor_dock.setVisible(True))
         self.ui.menuWindow_ShowDirectoriesPanel.triggered.connect(lambda: self.tree_dock.setVisible(True))
+        self.ui.menuWindow_ShowLabelsPanel.triggered.connect(lambda: self.labels_dock.setVisible(True))
 
         # Help menu
         self.ui.menuHelp_About.triggered.connect(self._handle_help_about_action)
@@ -227,12 +246,43 @@ class MainWindow(QMainWindow):
         self.thumbnail_dock.on_apply_parameters_to_selected.connect(self._handle_apply_to_selected_action)
         self.thumbnail_dock.on_set_metadata_to_selected.connect(self._handle_edit_selected_metadata_action)
 
+        # Labels dock
+        self.labels_dock.on_add_label_action.connect(self._handle_add_label_action)
+        self.labels_dock.on_edit_label_action.connect(self._handle_edit_label_action)
+        self.labels_dock.on_remove_label_action.connect(self._handle_remove_label_action)
+
         # Directory tree dock
         self.tree_dock.model.on_active_directory_changed.connect(self._update_thumbnails)
 
         # Model
         self.model.on_current_project_changed.connect(self._handle_current_project_changed)
         self.model.on_current_photo_changed.connect(self._handle_current_photo_changed)
+
+    def _handle_import_coralnet_labelset_action(self) -> None:
+        """Choose a labelset CSV to import into the active, possibly untitled project."""
+        project = self.model.current_project
+        directory = project.project_file.parent if project.project_file else self.model.projects_path
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Import CoralNet labelset",
+            str(directory) if directory is not None else "",
+            "CSV Files (*.csv);;All Files (*)",
+        )
+        if not filename:
+            return
+        import_coralnet_labelset(self.model.current_project, Path(filename), parent=self)
+
+    def _handle_add_label_action(self) -> None:
+        """Open a modal dialog to add a label to the active project."""
+        LabelDialog(self.model.current_project, parent=self).exec()
+
+    def _handle_edit_label_action(self, label: QAnnotationLabelModel) -> None:
+        """Open a modal dialog to edit the selected label without replacing it."""
+        LabelDialog(self.model.current_project, label=label, parent=self).exec()
+
+    def _handle_remove_label_action(self, label: QAnnotationLabelModel) -> None:
+        """Remove the selected label immediately using the project collection."""
+        self.model.current_project.labels.remove(label)
 
     def _handle_new_project_action(self) -> None:
         new_project = QProjectModel.new_project(self, self.model.current_project, self.model.projects_path)
@@ -492,9 +542,14 @@ class MainWindow(QMainWindow):
         """Handle when the selected photo changes."""
         self.model.current_photo = item
 
+    def _handle_labels_changed(self) -> None:
+        """Replace the label rows with the active project's current labels."""
+        self.labels_dock.set_labels(self.model.current_project.labels)
+
     def _handle_current_project_changed(self, project: QProjectModel) -> None:
         """Handle when the current project changes."""
         self._bind_project_signals(project)
+        self._handle_labels_changed()
         project_directory = project.project_file.parent.resolve() if project.project_file else None
         self.tree_dock.set_photos(project.photos, project_directory=project_directory, reset_active=True)
         self._update_window_title()
