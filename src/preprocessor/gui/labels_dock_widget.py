@@ -18,6 +18,33 @@ def _label_sort_key(label: QAnnotationLabelModel) -> tuple[bool, str, bool, int]
     return True, "", label.coralnet_id is None, label.coralnet_id or 0
 
 
+class _LabelTreeItem(QTreeWidgetItem):
+    """Compare label columns using case-insensitive text and numeric CoralNet IDs."""
+
+    def __init__(self, label: QAnnotationLabelModel) -> None:
+        super().__init__(
+            [
+                label.displayName(),
+                label.coralnet_short_code or "",
+                "" if label.coralnet_id is None else str(label.coralnet_id),
+            ]
+        )
+        self.setData(0, Qt.ItemDataRole.UserRole, label)
+        self._sort_keys = (
+            (False, self.text(0).casefold(), False, 0),
+            _label_sort_key(label),
+            (label.coralnet_id is None, "", False, label.coralnet_id or 0),
+        )
+
+    def __lt__(self, other: QTreeWidgetItem) -> bool:
+        """Compare the active column, leaving direction to the tree's sort order."""
+        tree = self.treeWidget()
+        if tree is None or not isinstance(other, _LabelTreeItem):
+            return super().__lt__(other)
+        column = tree.sortColumn()
+        return self._sort_keys[column] < other._sort_keys[column]
+
+
 class LabelsDockWidget(QDockWidget):
     """Display label names, short codes and IDs in sorted order, with shared edit actions."""
 
@@ -38,9 +65,11 @@ class LabelsDockWidget(QDockWidget):
         self.ui.setupUi(self)
         header = self.ui.treeLabels.header()
         header.setStretchLastSection(False)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.ui.treeLabels.sortItems(1, Qt.SortOrder.AscendingOrder)
+        header.resizeSection(0, 160)
+        self.ui.treeLabels.resizeColumnToContents(1)
+        self.ui.treeLabels.resizeColumnToContents(2)
         self._setup_icons()
         self.ui.addLabelAction.triggered.connect(self._add_label)
         self.ui.editLabelAction.triggered.connect(self._edit_selected_label)
@@ -68,23 +97,23 @@ class LabelsDockWidget(QDockWidget):
 
     def set_labels(self, labels: Iterable[QAnnotationLabelModel]) -> None:
         """
-        Display codes alphabetically, then codeless labels by numeric CoralNet ID.
+        Refresh rows while preserving header sorting, column widths and wrapper selection.
 
-        Codes compare trimmed and case-insensitively; blank codes are absent and
-        missing IDs sort last. Ties retain input order. Consume the iterable once
-        without reordering project data, retaining selection for the identical wrapper.
+        Initially sort by trimmed, case-insensitive code, then codeless labels by
+        numeric CoralNet ID, with missing IDs last. Header clicks select a column
+        and direction; ID sorting is numeric. Ties retain input order. Consume the
+        iterable once without reordering project data.
         """
         selected = self._selected_label()
-        self.ui.treeLabels.clear()
-        for label in sorted(labels, key=_label_sort_key):
-            item = QTreeWidgetItem()
-            item.setText(0, label.displayName())
-            item.setText(1, label.coralnet_short_code or "")
-            item.setText(2, "" if label.coralnet_id is None else str(label.coralnet_id))
-            item.setData(0, Qt.ItemDataRole.UserRole, label)
-            self.ui.treeLabels.addTopLevelItem(item)
+        tree = self.ui.treeLabels
+        tree.setSortingEnabled(False)
+        tree.clear()
+        for label in labels:
+            item = _LabelTreeItem(label)
+            tree.addTopLevelItem(item)
             if label is selected:
-                self.ui.treeLabels.setCurrentItem(item)
+                tree.setCurrentItem(item)
+        tree.setSortingEnabled(True)
         self._update_actions()
 
     def _selected_label(self) -> QAnnotationLabelModel | None:

@@ -52,7 +52,7 @@ class Ui_LabelsDock(object):
         self.treeLabels.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.treeLabels.setDragEnabled(False)
         self.treeLabels.setDragDropMode(QAbstractItemView.NoDragDrop)
-        self.treeLabels.setSortingEnabled(False)
+        self.treeLabels.setSortingEnabled(True)
         self.treeLabels.setHeaderHidden(False)
 
         self.gridLayout.addWidget(self.treeLabels, 1, 0, 1, 1)

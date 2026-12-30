@@ -67,7 +67,6 @@ def test_should_preserve_literal_flat_names_when_labels_are_displayed(qtbot: QtB
     assert tree.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
     assert tree.dragDropMode() == QAbstractItemView.DragDropMode.NoDragDrop
     assert tree.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
-    assert not tree.isSortingEnabled()
     for i, name in enumerate(names):
         item = tree.topLevelItem(i)
         assert item is not None
@@ -164,6 +163,107 @@ def test_should_show_sorted_columns_when_labels_have_codes_and_optional_ids(qtbo
     assert list(project.labels) == labels
     assert dock.ui.editLabelAction.isEnabled()
     assert dock.ui.removeLabelAction.isEnabled()
+
+
+@pytest.mark.parametrize(
+    ("column", "ascending"),
+    [
+        (0, ["alpha", "Beta", "Missing", "Zulu"]),
+        (1, ["alpha", "Zulu", "Beta", "Missing"]),
+        (2, ["Beta", "alpha", "Zulu", "Missing"]),
+    ],
+)
+def test_should_sort_and_retain_selection_when_column_header_is_clicked(
+    qtbot: QtBot, column: int, ascending: list[str]
+) -> None:
+    """Should sort and retain selection when column header is clicked."""
+    # Arrange
+    project = QProjectModel()
+    labels = [
+        QAnnotationLabelModel(
+            AnnotationLabel(id=UUID(int=i), name=name, coralnet_short_code=code, coralnet_id=identifier)
+        )
+        for i, (name, code, identifier) in enumerate(
+            [("Zulu", "B", 10), ("alpha", "a", 2), ("Beta", None, -1), ("Missing", None, None)]
+        )
+    ]
+    project.labels[:] = labels
+    project.mark_clean()
+    dock = LabelsDockWidget()
+    qtbot.addWidget(dock)
+    dock.resize(700, 400)
+    dock.set_labels(project.labels)
+    dock.show()
+    qtbot.waitExposed(dock)
+    tree = dock.ui.treeLabels
+    header = tree.header()
+    selected = tree.findItems("Zulu", Qt.MatchFlag.MatchExactly, 0)[0]
+    tree.setCurrentItem(selected)
+    for direction, expected in (
+        (Qt.SortOrder.AscendingOrder, ascending),
+        (Qt.SortOrder.DescendingOrder, list(reversed(ascending))),
+    ):
+        # Act: click the header, toggling once more if its first direction differs.
+        pos = QPoint(header.sectionViewportPosition(column) + header.sectionSize(column) // 2, header.height() // 2)
+        qtbot.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+        if header.sortIndicatorOrder() != direction:
+            qtbot.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+        # Assert: IDs compare numerically, not as the strings "10" and "2".
+        assert header.sortIndicatorSection() == column
+        assert header.sortIndicatorOrder() == direction
+        assert tree.topLevelItemCount() == len(expected)
+        for row, name in enumerate(expected):
+            item = tree.topLevelItem(row)
+            assert item is not None
+            assert item.text(0) == name
+        assert tree.selectedItems()[0].data(0, Qt.ItemDataRole.UserRole) is labels[0]
+        # Act: refresh after an ordinary label notification.
+        dock.set_labels(iter(project.labels))
+        # Assert: refresh preserves the user sort and selection without modifying project data.
+        assert tree.topLevelItemCount() == len(expected)
+        for row, name in enumerate(expected):
+            item = tree.topLevelItem(row)
+            assert item is not None
+            assert item.text(0) == name
+        assert header.sortIndicatorSection() == column
+        assert header.sortIndicatorOrder() == direction
+        assert tree.selectedItems()[0].data(0, Qt.ItemDataRole.UserRole) is labels[0]
+        assert list(project.labels) == labels
+        assert not project.dirty
+        assert all(not label.dirty for label in labels)
+
+
+@pytest.mark.parametrize("column", [0, 1, 2])
+def test_should_keep_user_width_when_column_boundary_is_dragged(qtbot: QtBot, column: int) -> None:
+    """Should keep user width when column boundary is dragged."""
+    # Arrange
+    label = QAnnotationLabelModel(
+        AnnotationLabel(id=UUID(int=1), name="Coral", coralnet_short_code="AC", coralnet_id=7)
+    )
+    dock = LabelsDockWidget()
+    qtbot.addWidget(dock)
+    dock.resize(800, 400)
+    dock.set_labels([label])
+    dock.show()
+    qtbot.waitExposed(dock)
+    tree = dock.ui.treeLabels
+    header = tree.header()
+    width = header.sectionSize(column)
+    start = QPoint(header.sectionViewportPosition(column) + width - 1, header.height() // 2)
+    end = start + QPoint(40, 0)
+    # Act: use the actual header grip, including on the last column.
+    qtbot.mouseMove(header.viewport(), pos=start)
+    qtbot.mousePress(header.viewport(), Qt.MouseButton.LeftButton, pos=start)
+    qtbot.mouseMove(header.viewport(), pos=end)
+    qtbot.mouseRelease(header.viewport(), Qt.MouseButton.LeftButton, pos=end)
+    # Assert
+    resized = header.sectionSize(column)
+    assert resized > width
+    # Act: rebuilding rows must not reset a manually chosen width.
+    dock.set_labels(iter([label]))
+    # Assert
+    assert header.sectionSize(column) == resized
+    assert not label.dirty
 
 
 @pytest.mark.parametrize(
